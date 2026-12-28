@@ -50,17 +50,19 @@ extension AppGridItem {
    }
 
    func serialize(_ folder: Folder) -> [String : Any] {
-      return [
+      var data: [String: Any] = [
          "type": "folder",
          "id": folder.id.uuidString,
          "name": folder.name,
          "page": folder.page,
          "apps": folder.apps.map(serialize)
       ]
+      data["slot"] = folder.slot
+      return data
    }
 
    func serialize(_ app: AppInfo) -> [String: Any] {
-      [
+      var data: [String: Any] = [
          "type": "app",
          "id": app.id.uuidString,
          "name": app.name,
@@ -68,16 +70,41 @@ extension AppGridItem {
          "path": app.path,
          "openCount": app.openCount
       ]
+      data["slot"] = app.slot
+      return data
    }
 
    func withUpdatedPage(_ newPage: Int) -> AppGridItem {
       switch self {
-      case .app(let app):
-         return .app(AppInfo(name: app.name, icon: app.icon, path: app.path, bundleId: app.bundleId, lastOpenedDate: app.lastOpenedDate, installDate: app.installDate, page: newPage, openCount: app.openCount))
-      case .folder(let folder):
-         return .folder(Folder(name: folder.name, page: newPage, apps: folder.apps))
-      case .category(let category):
-         return .category(category)
+      case .app(var app):
+         app.page = newPage
+         return .app(app)
+      case .folder(var folder):
+         folder.page = newPage
+         return .folder(folder)
+      case .category:
+         return self
+      }
+   }
+
+   func withSlot(_ slot: Int?) -> AppGridItem {
+      switch self {
+      case .app(var app):
+         app.slot = slot
+         return .app(app)
+      case .folder(var folder):
+         folder.slot = slot
+         return .folder(folder)
+      case .category:
+         return self
+      }
+   }
+
+   var allApps: [AppInfo] {
+      switch self {
+      case .app(let app): return [app]
+      case .folder(let folder): return folder.apps
+      case .category: return []
       }
    }
 }

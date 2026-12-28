@@ -2,7 +2,7 @@ import SwiftUI
 
 struct SearchBarView: View {
    @Binding var searchText: String
-   @Binding var sortOrder: SortOrder
+   let sortOrder: SortOrder
    var onSortChange: ((SortOrder) -> Void)?
    var onSettingsOpen: (() -> Void)?
    var transparency: Double
@@ -21,17 +21,16 @@ struct SearchBarView: View {
             Button(action: { showSortMenu.toggle() }) {
                Image(systemName: "arrow.up.arrow.down")
                   .font(.system(size: 16, weight: .medium))
-                  .foregroundColor(.white)
+                  .foregroundColor(.primary)
                   .frame(width: 36, height: 36)
-                  .background(Circle().fill(Color(.windowBackgroundColor).opacity(0.4 * transparency)))
-                  .shadow(color: Color.black.opacity(0.2 * transparency), radius: 10, x: 0, y: 3)
+                  .contentShape(Circle())
+                  .glassPanel(cornerRadius: 18, transparency: transparency)
             }
             .buttonStyle(.plain)
             .popover(isPresented: $showSortMenu, arrowEdge: .bottom) {
                VStack(alignment: .leading, spacing: 0) {
                   ForEach(SortOrder.allCases, id: \.self) { order in
                      Button(action: {
-                        sortOrder = order
                         onSortChange?(order)
                         showSortMenu = false
                      }) {
@@ -87,32 +86,37 @@ struct SearchBarView: View {
                      .font(.system(size: 14))
                }
                .buttonStyle(.plain)
-               .keyboardShortcut(.cancelAction)
             }
          }
          .padding(.horizontal, 12)
          .padding(.vertical, 6)
          .frame(width: LaunchpadConstants.searchBarWidth, height: LaunchpadConstants.searchBarHeight)
-         .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(.windowBackgroundColor).opacity(0.4 * transparency)))
-         .shadow(color: Color.black.opacity(0.2 * transparency), radius: 10, x: 0, y: 3)
+         .glassPanel(cornerRadius: 18, transparency: transparency)
 
          // Settings button
          if showIcons {
             Button(action: { onSettingsOpen?() }) {
                Image(systemName: "gearshape.fill")
                   .font(.system(size: 16, weight: .medium))
-                  .foregroundColor(.white)
+                  .foregroundColor(.primary)
                   .frame(width: 36, height: 36)
-                  .background(Circle().fill(Color(.windowBackgroundColor).opacity(0.4 * transparency)))
-                  .shadow(color: Color.black.opacity(0.2 * transparency), radius: 10, x: 0, y: 3)
+                  .contentShape(Circle())
+                  .glassPanel(cornerRadius: 18, transparency: transparency)
             }
             .buttonStyle(.plain)
          }
          Spacer()
       }
-      .padding(.top, 40)
-      .onAppear {
-         isFocused = true
-      }
+      .padding(.top, 20)
+      .padding(.bottom, 8)
+      .onAppear { isFocused = true }
+      // Typing always goes to the search field, also after renaming or closing a dialog
+      .onReceive(LauncherState.shared.$openings) { _ in focus() }
+      .onReceive(LauncherState.shared.$openFolderId) { _ in focus() }
+      .onReceive(LauncherState.shared.$showSettings) { if !$0 { focus() } }
+   }
+
+   private func focus() {
+      DispatchQueue.main.async { isFocused = true }
    }
 }

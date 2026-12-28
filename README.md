@@ -51,9 +51,14 @@ If you like this project and want to support further development:
 
 #### ⌨️ **Keyboard**
 - `←/→` – Navigate pages
-- `ENTER` – Launch first search result
+- `CMD + ↑/↓` – Jump to the top or bottom (vertical scroll view)
+- `↑/↓/←/→` – Select an app in search results and folders
+- `ENTER` – Launch the selected app
+- `CMD + click` – Select several items to open, move, group or hide them together
 - `CMD + ,` – Open settings
-- `ESC` – Close app
+- `CMD + R` – Reload all apps
+- `Hold ⌥` – Show uninstall buttons
+- `ESC` – Go back, then close
 
 #### 🖱️ **Mouse & Trackpad**
 - Click page dots for direct navigation
@@ -77,6 +82,25 @@ If you like this project and want to support further development:
 - **Folder Grid**: Separate 2–8 columns, 1–6 rows
 - **Icon Size**: 50–200 px with fine control
 - **Real-time Preview**: Changes apply instantly
+
+### 🧩 **Views**
+- **Pages** or **Vertical Scroll**, full screen or in a resizable **window**
+- **Free Layout**: put icons anywhere and keep the empty spaces
+- **Names** can be hidden, and the margin can differ per display
+- **Reorganize** the layout by name, Apple apps first, date added, usage or icon color, with undo
+
+### 🚀 **Ways to Open**
+- Global keyboard shortcut
+- Hot corner, optionally with a modifier key
+- F4 key (needs the Accessibility permission)
+- Pinch with four or five fingers (experimental, uses a private macOS interface)
+- Menu bar icon and Dock menu with recent or all apps
+- Choose the display: with the pointer, the main one, or the one with the Dock
+
+### 🖱️ **Right-click Menu**
+- Show in Finder, Get Info, rename, add to Dock, move to page, categories, hide
+- Uninstall apps together with their related files; everything goes to the Trash
+- Drop files on an app to open them with it
 
 ### 🎨 **Animations & Behavior**
 - **Drop Delay**: 0.0–3.0s for drag feedback

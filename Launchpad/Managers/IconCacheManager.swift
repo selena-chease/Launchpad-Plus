@@ -4,34 +4,36 @@ import Foundation
 @MainActor
 final class IconCacheManager {
    static let shared = IconCacheManager()
-   
+
    private var cache: [String: NSImage] = [:]
-   private let maxCacheSize = 5000 // Maximum number of cached icons
-   private var cacheKeys: [String] = [] // FIFO queue for cache eviction
-   
+
+   /// Pixels per icon: enough for a hovered icon on a Retina display, and no more
+   private(set) var pixelSize: CGFloat = LaunchpadConstants.iconDisplaySize
+
+   /// Returns whether cached icons were dropped because the new size needs a different resolution
+   func setIconSize(_ iconSize: Double) -> Bool {
+      let needed = max((iconSize * 2 * LaunchpadConstants.hoveredItemScale / 32).rounded(.up) * 32, 128)
+      guard needed != pixelSize else { return false }
+      pixelSize = needed
+      cache.removeAll()
+      return true
+   }
+
    func icon(forPath path: String) -> NSImage {
       if let cachedIcon = cache[path] {
          return cachedIcon
       }
-      
-      let icon = NSWorkspace.shared.icon(forFile: path).flattenedForConsistency(targetPixelSize: LaunchpadConstants.iconDisplaySize)
-      addToCache(icon: icon, forPath: path)
+
+      let icon = NSWorkspace.shared.icon(forFile: path).flattenedForConsistency(targetPixelSize: pixelSize)
+      cache[path] = icon
       return icon
    }
-   
-   private func addToCache(icon: NSImage, forPath path: String) {
-      // If cache is full, remove oldest entry
-      if cache.count >= maxCacheSize, let oldestKey = cacheKeys.first {
-         cache.removeValue(forKey: oldestKey)
-         cacheKeys.removeFirst()
-      }
-      
-      cache[path] = icon
-      cacheKeys.append(path)
+
+   func removeIcon(forPath path: String) {
+      cache.removeValue(forKey: path)
    }
-   
+
    func clearCache() {
       cache.removeAll()
-      cacheKeys.removeAll()
    }
 }

@@ -3,454 +3,488 @@ import Foundation
 
 @MainActor
 final class AppManager: ObservableObject {
-   private let importManager = DatabaseImportManager.shared
-   private let settingsManager = SettingsManager.shared
-   private let iconManager = IconCacheManager.shared
-   private let fileManager = FileManager.default
-   
+   static let shared = AppManager()
+
    private let userDefaults = UserDefaults.standard
    private let gridItemsKey = "LaunchpadAppGridItems"
    private let hiddenAppsKey = "LaunchpadHiddenApps"
-   
-   static let shared = AppManager()
-   
-   private init() {
-      self.pages = [[]]
-      self.hiddenAppPaths = Set(userDefaults.stringArray(forKey: hiddenAppsKey) ?? [])
+   private let customNamesKey = "LaunchpadCustomNames"
+   private let fileManager = FileManager.default
+   private let iconManager = IconCacheManager.shared
+   private let importManager = DatabaseImportManager.shared
+   private let settingsManager = SettingsManager.shared
+
+   /// Everything read from an app bundle, so that reloading the grid doesn't have to read it again
+   private struct CachedApp {
+      var app: AppInfo
+      let originalName: String
+      let modified: Date?
+      let read: Date
    }
-   
+
+   private var appCache: [String: CachedApp] = [:]
+   private var knownPaths: Set<String> = []
+   private var folderWatchers: [DispatchSourceFileSystemObject] = []
+   private var watchedFolders: [String] = []
+
+   /// The order on screen. Only the default order is the user's own layout and may be saved as such.
+   private(set) var sortOrder: SortOrder = .defaultLayout
+
+   /// The layout before the last reorganization, for undo
+   private(set) var previousLayout: [[String: Any]]?
+
    @Published var pages: [[AppGridItem]]
    @Published var hiddenAppPaths: Set<String> {
       didSet {
          saveHiddenApps()
       }
    }
-   
+   private(set) var customNames: [String: String] {
+      didSet {
+         userDefaults.set(customNames, forKey: customNamesKey)
+      }
+   }
+
+   private init() {
+      self.pages = [[]]
+      self.hiddenAppPaths = Set(userDefaults.stringArray(forKey: hiddenAppsKey) ?? [])
+      self.customNames = userDefaults.dictionary(forKey: customNamesKey) as? [String: String] ?? [:]
+   }
+
+   var allApps: [AppInfo] {
+      pages.joined().flatMap(\.allApps)
+   }
+
+   // MARK: - Loading and saving
+
    func loadAppGridItems(appsPerPage: Int) {
-      print("Load grid items.")
-      let apps = discoverApps()
-      let gridItems = loadLayoutFromUserDefaults(for: apps)
+      let gridItems = loadLayoutFromUserDefaults(for: discoverApps())
+      sortOrder = .defaultLayout
       pages = groupItemsByPage(items: gridItems, appsPerPage: appsPerPage)
+      if settingsManager.settings.sortOrder != .defaultLayout {
+         sortItems(by: settingsManager.settings.sortOrder, appsPerPage: appsPerPage)
+      }
    }
-   
+
    func saveAppGridItems() {
-      print("Save grid items.")
-      let itemsData = pages.flatMap { $0 }.map { $0.serialize() }
-      userDefaults.set(itemsData, forKey: gridItemsKey)
+      let items = pages.flatMap { $0 }
+      guard sortOrder != .defaultLayout, let saved = savedLayout else {
+         userDefaults.set(items.map { $0.serialize() }, forKey: gridItemsKey)
+         return
+      }
+
+      // A sorted view is only a view: keep the user's own arrangement and update names and counters in it
+      let folders = Dictionary(items.compactMap { $0.folder }.map { ($0.id.uuidString, $0) }) { first, _ in first }
+      let counts = Dictionary(allApps.map { ($0.path, $0.openCount) }) { max($0, $1) }
+      func updated(_ data: [String: Any]) -> [String: Any] {
+         var data = data
+         if let path = data["path"] as? String, let count = counts[path] { data["openCount"] = count }
+         if let id = data["id"] as? String, let folder = folders[id] { data["name"] = folder.name }
+         if let apps = data["apps"] as? [[String: Any]] { data["apps"] = apps.map(updated) }
+         return data
+      }
+      userDefaults.set(saved.map(updated), forKey: gridItemsKey)
    }
-   
-   func importLayout(appsPerPage: Int) -> (success: Bool, message: String) {
-      let filePath = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first!.appendingPathComponent("LaunchpadLayout.json")
-      let result = importLayoutFromJSON(filePath: filePath, appsPerPage: appsPerPage)
-      saveAppGridItems()
-      return result
+
+   private var savedLayout: [[String: Any]]? {
+      userDefaults.array(forKey: gridItemsKey) as? [[String: Any]]
    }
-   
-   func exportLayout() -> (success: Bool, message: String) {
-      let filePath = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first!.appendingPathComponent("LaunchpadLayout.json")
-      return exportLayoutToJSON(filePath: filePath)
-   }
-   
+
    func clearAppGridItems(appsPerPage: Int) {
-      print("Clear grid items.")
       userDefaults.removeObject(forKey: gridItemsKey)
       loadAppGridItems(appsPerPage: appsPerPage)
    }
-   
+
+   /// Reads all apps again, including icons
    func refreshApps(appsPerPage: Int) {
-      print("Refresh apps.")
-      let apps = discoverApps()
-      let gridItems = loadLayoutFromUserDefaults(for: apps)
-      pages = groupItemsByPage(items: gridItems, appsPerPage: appsPerPage)
+      appCache.removeAll()
+      iconManager.clearCache()
+      loadAppGridItems(appsPerPage: appsPerPage)
       saveAppGridItems()
    }
-   
+
+   func recalculatePages(appsPerPage: Int) {
+      pages = groupItemsByPage(items: pages.flatMap { $0 }, appsPerPage: appsPerPage)
+   }
+
+   /// Applies an edit made with `GridEditor` and saves the result
+   func edit(appsPerPage: Int, _ change: (inout [[AppGridItem]]) -> Void) {
+      var updated = pages
+      change(&updated)
+      GridEditor.normalize(&updated, capacity: appsPerPage)
+      pages = updated
+      saveAppGridItems()
+   }
+
+   // MARK: - Import and export
+
    func importFromOldLaunchpad(appsPerPage: Int) -> Bool {
-      print("Import from old Launchpad database.")
+      guard importManager.oldLaunchpadDatabaseExists() else { return false }
+
       let apps = discoverApps()
-      
-      guard importManager.oldLaunchpadDatabaseExists() else {
-         print("Old Launchpad database not found")
-         return false
-      }
-      
       var gridItems = importManager.readOldLaunchpadLayout(currentApps: apps)
+      guard !gridItems.isEmpty else { return false }
+
+      sortOrder = .defaultLayout
       addRemainingApps(items: &gridItems, apps: apps)
       pages = groupItemsByPage(items: gridItems, appsPerPage: appsPerPage)
       saveAppGridItems()
-      
-      print("Successfully imported layout from old Launchpad")
       return true
    }
-   
-   func recalculatePages(appsPerPage: Int) {
-      print("Recalculate pages.")
-      let allItems = pages.flatMap { $0 }
-      pages = groupItemsByPage(items: allItems, appsPerPage: appsPerPage)
+
+   /// Writes layout, categories, custom names and hidden apps to one file
+   func exportBackup(to url: URL) throws {
+      let layout = sortOrder == .defaultLayout ? pages.flatMap { $0 }.map { $0.serialize() } : savedLayout ?? []
+      let backup: [String: Any] = [
+         "layout": layout,
+         "categories": CategoryManager.shared.serializeCategories(),
+         "customNames": customNames,
+         "hiddenApps": hiddenAppPaths.sorted()
+      ]
+      try JSONSerialization.data(withJSONObject: backup, options: [.prettyPrinted, .sortedKeys]).write(to: url, options: .atomic)
    }
-   
+
+   /// Reads a file written by `exportBackup`, or a layout or category file of an older version
+   func importBackup(from url: URL, appsPerPage: Int) throws {
+      let content = try JSONSerialization.jsonObject(with: Data(contentsOf: url))
+      var layout: [[String: Any]]?
+
+      if let backup = content as? [String: Any], let items = backup["layout"] as? [[String: Any]] {
+         layout = items
+         if let categories = backup["categories"] as? [[String: Any]] { CategoryManager.shared.replaceCategories(with: categories) }
+         if let names = backup["customNames"] as? [String: String] { customNames = names }
+         if let hidden = backup["hiddenApps"] as? [String] { hiddenAppPaths = Set(hidden) }
+      } else if let items = content as? [[String: Any]], items.contains(where: { $0["type"] != nil }) {
+         layout = items
+      } else if let items = content as? [[String: Any]], items.contains(where: { $0["appPaths"] != nil }) {
+         CategoryManager.shared.replaceCategories(with: items)
+      } else {
+         throw CocoaError(.fileReadCorruptFile)
+      }
+
+      if let layout {
+         userDefaults.set(layout, forKey: gridItemsKey)
+      }
+      loadAppGridItems(appsPerPage: appsPerPage)
+      saveAppGridItems()
+   }
+
+   // MARK: - Sorting
+
    func sortItems(by sortOrder: SortOrder, appsPerPage: Int) {
-      var allItems = pages.flatMap { $0 }
-      
+      if sortOrder == .defaultLayout {
+         let gridItems = loadLayoutFromUserDefaults(for: discoverApps())
+         self.sortOrder = sortOrder
+         pages = groupItemsByPage(items: gridItems, appsPerPage: appsPerPage)
+         return
+      }
+
+      // Without a saved layout there would be nothing to return to
+      if self.sortOrder == .defaultLayout && savedLayout == nil { saveAppGridItems() }
+      self.sortOrder = sortOrder
+
+      let items = pages.flatMap { $0 }
+      let sorted: [AppGridItem]
       switch sortOrder {
-      case .name:
-         allItems = sortByName(allItems)
+      case .defaultLayout, .name:
+         sorted = items.sorted(by: Self.byName)
       case .itemType:
-         allItems = sortByType(allItems)
+         sorted = items.sorted { $0.isFolder != $1.isFolder ? $0.isFolder : Self.byName($0, $1) }
       case .lastOpened:
-         allItems = sortByLastOpened(allItems)
+         sorted = items.sorted { Self.byDate($0, $1, keyPath: \.lastOpenedDate) }
       case .installDate:
-         allItems = sortByInstallDate(allItems)
+         sorted = items.sorted { Self.byDate($0, $1, keyPath: \.installDate) }
       case .mostOpened:
-         allItems = sortByMostOpened(allItems)
-      case .defaultLayout:
-         allItems = loadLayoutFromUserDefaults(for: discoverApps())
+         sorted = items.sorted(by: Self.byCount)
       }
-      
-      // Reset page numbers to 0 for proper redistribution when not using default layout
+      pages = groupItemsByPage(items: sorted.map { $0.withUpdatedPage(0).withSlot(nil) }, appsPerPage: appsPerPage)
+   }
+
+   /// Permanently rearranges the user's own layout. Folders stay together.
+   func reorganize(by rule: ReorganizeRule, appsPerPage: Int) {
+      let backup = sortOrder == .defaultLayout ? pages.flatMap { $0 }.map { $0.serialize() } : savedLayout
       if sortOrder != .defaultLayout {
-         allItems = allItems.map { $0.withUpdatedPage(0) }
+         sortItems(by: .defaultLayout, appsPerPage: appsPerPage)
       }
-      
-      pages = groupItemsByPage(items: allItems, appsPerPage: appsPerPage)
-   }
-   
-   fileprivate func sortByName(_ items: [AppGridItem]) -> [AppGridItem] {
-      return items.sorted { $0.name < $1.name }
-   }
-   
-   fileprivate func sortByType(_ items: [AppGridItem]) -> [AppGridItem] {
-      return items.sorted { $0.isFolder != $1.isFolder ? $0.isFolder : $0.name < $1.name }
-   }
-   
-   fileprivate func sortByLastOpened(_ items: [AppGridItem]) -> [AppGridItem] {
-      return items.sorted { sortByDate($0, $1, keyPath: \.lastOpenedDate) }
-   }
-   
-   fileprivate func sortByInstallDate(_ items: [AppGridItem]) -> [AppGridItem] {
-      return items.sorted { sortByDate($0, $1, keyPath: \.installDate) }
-   }
-   
-   fileprivate func sortByMostOpened(_ items: [AppGridItem]) -> [AppGridItem] {
-      return items.sorted { sortByCount($0, $1) }
-   }
-   
-   private func sortByCount(_ item1: AppGridItem, _ item2: AppGridItem) -> Bool {
-      let count1 = item1.openCount
-      let count2 = item2.openCount
-      
-      // If both have counts, compare them (higher first)
-      if count1 > 0 && count2 > 0 {
-         if count1 != count2 {
-            return count1 > count2
-         }
-         // If counts are equal, sort by name
-         return item1.name < item2.name
+
+      var items = pages.flatMap { $0 }
+      switch rule {
+      case .name:
+         items.sort(by: Self.byName)
+      case .appleFirst:
+         func isApple(_ item: AppGridItem) -> Bool { item.allApps.allSatisfy { $0.bundleId.hasPrefix("com.apple.") } }
+         items.sort { isApple($0) != isApple($1) ? isApple($0) : Self.byName($0, $1) }
+      case .dateAdded:
+         items.sort { Self.byDate($0, $1, keyPath: \.installDate) }
+      case .usage:
+         items.sort(by: Self.byCount)
+      case .color:
+         let hues = Dictionary(items.map { ($0.id, $0.allApps.first?.icon.dominantHue ?? 2) }) { first, _ in first }
+         items.sort { hues[$0.id]! != hues[$1.id]! ? hues[$0.id]! < hues[$1.id]! : Self.byName($0, $1) }
+      case .fillGaps:
+         break
       }
-      // If only first has count, it comes first
-      if count1 > 0 { return true }
-      // If only second has count, it comes first
-      if count2 > 0 { return false }
-      // If neither has count, sort by name
-      return item1.name < item2.name
+
+      previousLayout = backup
+      pages = groupItemsByPage(items: items.map { $0.withUpdatedPage(0).withSlot(nil) }, appsPerPage: appsPerPage)
+      saveAppGridItems()
    }
-   
-   private func sortByDate(_ item1: AppGridItem, _ item2: AppGridItem, keyPath: KeyPath<AppGridItem, Date?>) -> Bool {
-      let date1 = item1[keyPath: keyPath]
-      let date2 = item2[keyPath: keyPath]
-      
-      // If both have dates, compare them (newer first)
-      if let d1 = date1, let d2 = date2 {
-         return d1 > d2
-      }
-      // If only first has date, it comes first
-      if date1 != nil { return true }
-      // If only second has date, it comes first
-      if date2 != nil { return false }
-      // If neither has date, sort by name
-      return item1.name < item2.name
+
+   func undoReorganize(appsPerPage: Int) {
+      guard let layout = previousLayout else { return }
+      previousLayout = nil
+      userDefaults.set(layout, forKey: gridItemsKey)
+      loadAppGridItems(appsPerPage: appsPerPage)
    }
-   
+
+   private static func byName(_ item1: AppGridItem, _ item2: AppGridItem) -> Bool {
+      item1.name.localizedStandardCompare(item2.name) == .orderedAscending
+   }
+
+   private static func byCount(_ item1: AppGridItem, _ item2: AppGridItem) -> Bool {
+      item1.openCount != item2.openCount ? item1.openCount > item2.openCount : byName(item1, item2)
+   }
+
+   /// Newest first, items without a date last
+   private static func byDate(_ item1: AppGridItem, _ item2: AppGridItem, keyPath: KeyPath<AppGridItem, Date?>) -> Bool {
+      let date1 = item1[keyPath: keyPath] ?? .distantPast
+      let date2 = item2[keyPath: keyPath] ?? .distantPast
+      return date1 != date2 ? date1 > date2 : byName(item1, item2)
+   }
+
+   // MARK: - Discovery
+
+   private var searchLocations: [String] {
+      ["/Applications", "/System/Applications", NSHomeDirectory() + "/Applications"] + settingsManager.settings.customAppLocations
+   }
+
    private func discoverApps() -> [AppInfo] {
-      print("Discover apps.")
-      let defaultPaths = ["/Applications", "/System/Applications"]
-      let customPaths = settingsManager.settings.customAppLocations
-      let allPaths = defaultPaths + customPaths
-      return allPaths.flatMap { discoverAppsRecursively(directory: $0) }.sorted { $0.name.lowercased() < $1.name.lowercased() }
+      let paths = Self.findApps(in: searchLocations)
+      knownPaths = Set(paths)
+      return paths.unique(by: \.self).map(appInfo).sorted { $0.name.lowercased() < $1.name.lowercased() }
    }
-   
-   private func discoverAppsRecursively(directory: String, maxDepth: Int = 3, currentDepth: Int = 0) -> [AppInfo] {
-      guard currentDepth < maxDepth, let contents = try? fileManager.contentsOfDirectory(atPath: directory)
-      else { return [] }
-      var foundApps: [AppInfo] = []
-      for item in contents {
+
+   private nonisolated static func findApps(in directories: [String]) -> [String] {
+      directories.flatMap { findApps(in: $0, depth: 0) }
+   }
+
+   private nonisolated static func findApps(in directory: String, depth: Int) -> [String] {
+      guard depth < 3, let contents = try? FileManager.default.contentsOfDirectory(atPath: directory) else { return [] }
+      return contents.flatMap { item -> [String] in
+         guard !item.hasPrefix(".") else { return [] }
          let path = "\(directory)/\(item)"
-         if item.hasSuffix(".app") {
-            let url = URL(fileURLWithPath: path)
-            let name = getLocalizedAppName(for: url, fallbackName: item.replacingOccurrences(of: ".app", with: ""))
-            let icon = iconManager.icon(forPath: path)
-            let bundleId = Bundle(path: path)?.bundleIdentifier ?? "unknown.bundle.\(name)"
-            let (installDate, lastOpenedDate) = getAppDates(url: url)
-            foundApps.append(AppInfo(name: name, icon: icon, path: path, bundleId: bundleId, lastOpenedDate: lastOpenedDate, installDate: installDate))
-         } else if shouldSearchDirectory(item: item, at: path) {
-            foundApps.append(contentsOf: discoverAppsRecursively(directory: path, maxDepth: maxDepth, currentDepth: currentDepth + 1))
+         if item.hasSuffix(".app") { return [path] }
+         var isDirectory: ObjCBool = false
+         guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue else { return [] }
+         return findApps(in: path, depth: depth + 1)
+      }
+   }
+
+   private func appInfo(forPath path: String) -> AppInfo {
+      let modified = (try? fileManager.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+      if var cached = appCache[path], cached.modified == modified, cached.read.timeIntervalSinceNow > -600 {
+         cached.app.name = customNames[path] ?? cached.originalName
+         cached.app.icon = iconManager.icon(forPath: path)
+         return cached.app
+      }
+
+      let previous = appCache[path]
+      if previous?.modified != modified { iconManager.removeIcon(forPath: path) }
+
+      let url = URL(fileURLWithPath: path)
+      let metadata = NSMetadataItem(url: url)
+      let name = appName(metadata: metadata, fallback: url.deletingPathExtension().lastPathComponent)
+      let app = AppInfo(
+         id: previous?.app.id ?? UUID(),
+         name: customNames[path] ?? name,
+         icon: iconManager.icon(forPath: path),
+         path: path,
+         bundleId: Bundle(path: path)?.bundleIdentifier ?? "unknown.bundle.\(name)",
+         lastOpenedDate: metadata?.value(forAttribute: kMDItemLastUsedDate as String) as? Date,
+         installDate: metadata?.value(forAttribute: kMDItemDateAdded as String) as? Date
+      )
+      appCache[path] = CachedApp(app: app, originalName: name, modified: modified, read: Date())
+      return app
+   }
+
+   private func appName(metadata: NSMetadataItem?, fallback: String) -> String {
+      guard let displayName = metadata?.value(forAttribute: kMDItemDisplayName as String) as? String else { return fallback }
+      let name = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+      return name.lowercased().hasSuffix(".app") ? String(name.dropLast(4)) : name
+   }
+
+   /// Looks for installed or removed apps in the background and reloads the grid only if there are any
+   func refreshIfNeeded() {
+      let locations = searchLocations
+      Task {
+         let found = await Task.detached(priority: .utility) { Set(Self.findApps(in: locations)) }.value
+         guard found != knownPaths, LauncherState.shared.draggedItem == nil else { return }
+         loadAppGridItems(appsPerPage: settingsManager.settings.appsPerPage)
+      }
+   }
+
+   /// Keeps the grid up to date while the app is running
+   func watchAppFolders() {
+      let folders = searchLocations
+      guard folders != watchedFolders else { return }
+      watchedFolders = folders
+      folderWatchers.forEach { $0.cancel() }
+      folderWatchers = folders.compactMap { folder in
+         let descriptor = open(folder, O_EVTONLY)
+         guard descriptor >= 0 else { return nil }
+         let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: .write, queue: .main)
+         source.setEventHandler {
+            MainActor.assumeIsolated { AppManager.shared.refreshIfNeeded() }
          }
+         source.setCancelHandler { close(descriptor) }
+         source.resume()
+         return source
       }
-      return foundApps
    }
-   
-   private func shouldSearchDirectory(item: String, at path: String) -> Bool {
-      let skipDirectories = [".Trash", ".DS_Store", ".localized"]
-      var isDirectory: ObjCBool = false
-      return fileManager.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue && !skipDirectories.contains(item) && !item.hasPrefix(".")
-   }
-   
-   private func getAppDates(url: URL) -> (installDate: Date?, lastOpenedDate: Date?) {
-      if let metadataItem = NSMetadataItem(url: url) {
-         let addedDate = metadataItem.value(forAttribute: kMDItemDateAdded as String) as? Date
-         let lastUsedDate = metadataItem.value(forAttribute: kMDItemLastUsedDate as String) as? Date
-         return (addedDate, lastUsedDate)
-      }
-      return (nil, nil)
-   }
-   
+
+   // MARK: - Layout data
+
    private func loadLayoutFromUserDefaults(for apps: [AppInfo]) -> [AppGridItem] {
-      print("Load layout.")
-      guard let savedData = userDefaults.array(forKey: gridItemsKey) as? [[String: Any]] else {
+      guard let savedLayout else {
          return apps.map { .app($0) }
       }
-      
-      let appsByPath = Dictionary(uniqueKeysWithValues: apps.unique(by: \.path).map { ($0.path, $0) })
-      var gridItems = parseAppGridItems(from: savedData, appsByPath: appsByPath)
+
+      let appsByPath = Dictionary(apps.map { ($0.path, $0) }) { first, _ in first }
+      var gridItems = parseAppGridItems(from: savedLayout, appsByPath: appsByPath)
       addRemainingApps(items: &gridItems, apps: apps)
       return gridItems
    }
-   
-   private func parseAppGridItems(from itemsArray: [[String: Any]], appsByPath: [String: AppInfo]) -> [AppGridItem] {
-      var gridItems: [AppGridItem] = []
 
-      for itemData in itemsArray {
-         guard let type = itemData["type"] as? String else { continue }
-         switch type {
+   private func parseAppGridItems(from itemsArray: [[String: Any]], appsByPath: [String: AppInfo]) -> [AppGridItem] {
+      var usedPaths = Set<String>()
+      var usedFolders = Set<UUID>()
+
+      func parseApp(_ data: [String: Any]) -> AppInfo? {
+         guard let path = data["path"] as? String, let app = appsByPath[path], usedPaths.insert(path).inserted else { return nil }
+         return app.onPage(max(data["page"] as? Int ?? 0, 0), openCount: data["openCount"] as? Int ?? 0, slot: data["slot"] as? Int)
+      }
+
+      return itemsArray.compactMap { data in
+         switch data["type"] as? String {
          case "app":
-            if let gridItem = loadApp(from: itemData, appsByPath: appsByPath) {
-               gridItems.append(.app(gridItem))
-            }
+            return parseApp(data).map { .app($0) }
          case "folder":
-            if let gridItem = loadFolder(from: itemData, appsByPath: appsByPath) {
-               gridItems.append(.folder(gridItem))
-            }
+            let apps = (data["apps"] as? [[String: Any]] ?? []).compactMap(parseApp)
+            guard !apps.isEmpty else { return nil }
+            var id = (data["id"] as? String).flatMap(UUID.init) ?? UUID()
+            if !usedFolders.insert(id).inserted { id = UUID() }
+            return .folder(Folder(id: id, name: data["name"] as? String ?? "", page: max(data["page"] as? Int ?? 0, 0), apps: apps, slot: data["slot"] as? Int))
          default:
-            break
+            return nil
          }
       }
-      
-      return gridItems
    }
-   
-   private func loadApp(from itemData: [String: Any], appsByPath: [String: AppInfo]) -> AppInfo? {
-      let path = itemData["path"] as! String
-      let page = itemData["page"] as! Int
-      let openCount = itemData["openCount"] as? Int ?? 0
-      guard let baseApp = appsByPath[path] else { return nil }
-      return AppInfo(name: baseApp.name, icon: baseApp.icon, path: baseApp.path, bundleId: baseApp.bundleId,lastOpenedDate: baseApp.lastOpenedDate, installDate: baseApp.installDate, page: page, openCount: openCount)
-   }
-   
-   private func loadFolder(from itemData: [String: Any], appsByPath: [String: AppInfo]) -> Folder? {
-      let folderName = itemData["name"] as! String
-      let savedPage = itemData["page"] as? Int ?? 0
-      let appsData = itemData["apps"] as! [[String: Any]]
-      
-      let folderApps = appsData.compactMap { loadApp(from: $0, appsByPath: appsByPath)}
-      
-      guard !folderApps.isEmpty else { return nil }
-      return Folder(name: folderName, page: savedPage, apps: folderApps)
-   }
-   
-   private func getLocalizedAppName(for url: URL, fallbackName: String) -> String {
-      if let rawValue = NSMetadataItem(url: url)?.value(forAttribute: kMDItemDisplayName as String) as? String {
-         var trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
-         if trimmed.lowercased().hasSuffix(".app") {
-            trimmed = String(trimmed.dropLast(4))
-         }
-         return trimmed
-      }
-      return fallbackName
-   }
-   
-   private func groupItemsByPage(items: [AppGridItem], appsPerPage: Int) -> [[AppGridItem]] {
-      let groupedByPage = Dictionary(grouping: items.filter { item in !isItemHidden(item) }.uniqueOrDefault(by: \.path)) { $0.page }
-      let pageCount = max(groupedByPage.keys.max() ?? 1, 1)
-      var pages: [[AppGridItem]] = []
-      var currentPage = 0
-      
-      for pageNum in currentPage...pageCount {
-         currentPage = pageNum
-         var currentPageItems: [AppGridItem] = []
-         let pageItems = groupedByPage[pageNum] ?? []
-         for item in pageItems {
-            if currentPageItems.count >= appsPerPage {
-               pages.append(currentPageItems)
-               currentPage += 1
-               currentPageItems = []
-            }
-            
-            let updatedItem = currentPage > item.page ? item.withUpdatedPage(currentPage) : item
-            currentPageItems.append(updatedItem)
-         }
-         
-         if !currentPageItems.isEmpty {
-            pages.append(currentPageItems)
-         }
-      }
-      return pages.isEmpty ? [[]] : pages
-   }
-   
-   private func importLayoutFromJSON(filePath: URL, appsPerPage: Int) -> (success: Bool, message: String) {
-      guard fileManager.fileExists(atPath: filePath.path) else {
-         print("Layout file not found at \(filePath.path)")
-         return (false, "Layout file not found at \n\(filePath.path)")
-      }
-      
-      do {
-         let jsonData = try Data(contentsOf: filePath)
-         guard let itemsArray = try JSONSerialization.jsonObject(with: jsonData) as? [[String: Any]] else {
-            return (false, "Invalid JSON format")
-         }
-         
-         let apps = discoverApps()
-         let appsByPath = Dictionary(uniqueKeysWithValues: apps.unique(by: \.path).map { ($0.path, $0) })
-         var gridItems = parseAppGridItems(from: itemsArray, appsByPath: appsByPath)
-         addRemainingApps(items: &gridItems, apps: apps)
-         pages = groupItemsByPage(items: gridItems, appsPerPage: appsPerPage)
-         
-         print("Successfully imported layout from \(filePath.path)")
-         return (true, "Successfully imported layout from \n\(filePath.path)")
-      } catch {
-         print("Failed to import layout \(error)")
-         return (false, "Failed to import layout \n\(error.localizedDescription)")
-      }
-   }
-   
-   private func exportLayoutToJSON(filePath: URL) -> (success: Bool, message: String) {
-      do {
-         let itemsData = pages.flatMap { $0 }.map { $0.serialize() }
-         let jsonData = try JSONSerialization.data(withJSONObject: itemsData, options: .prettyPrinted)
-         try jsonData.write(to: filePath)
-         print("Layout export finished successfully to \(filePath.path)")
-         return (true, "Layout export finished successfully to \n\(filePath.path)")
-      } catch {
-         print("Failed to export layout \(error)")
-         return (false, "Failed to export layout \n\(error.localizedDescription)")
-      }
-   }
-   
+
    private func addRemainingApps(items: inout [AppGridItem], apps: [AppInfo]) {
-      var usedApps = Set<String>()
-      for gridItem in items {
-         usedApps.formUnion(gridItem.appPaths)
-      }
-      
-      let maxPage = items.map(\.page).max() ?? 0
-      for app in apps where !usedApps.contains(app.path) {
-         items.append(.app(AppInfo(name: app.name, icon: app.icon, path: app.path, bundleId: app.bundleId, lastOpenedDate: app.lastOpenedDate, installDate: app.installDate,  page: maxPage)))
-      }
+      let usedApps = Set(items.flatMap { $0.allApps.map(\.path) })
+      let lastPage = items.map(\.page).max() ?? 0
+      items += apps.filter { !usedApps.contains($0.path) }.map { .app($0.onPage(lastPage)) }
    }
-   
+
+   /// Page numbers of the result always match the position of the page
+   private func groupItemsByPage(items: [AppGridItem], appsPerPage: Int) -> [[AppGridItem]] {
+      let visible = items.compactMap(withoutHiddenApps).uniqueOrDefault(by: \.path)
+      let groups = Dictionary(grouping: visible, by: \.page)
+      var pages = groups.keys.sorted().flatMap { key -> [[AppGridItem]] in
+         let group = groups[key]!
+         let size = max(appsPerPage, 1)
+         return stride(from: 0, to: group.count, by: size).map { Array(group[$0..<min($0 + size, group.count)]) }
+      }
+      GridEditor.normalize(&pages, capacity: appsPerPage)
+      return pages
+   }
+
+   // MARK: - Hidden apps
+
    private func saveHiddenApps() {
-      print("Save hidden apps.")
       userDefaults.set(Array(hiddenAppPaths), forKey: hiddenAppsKey)
    }
-   
+
    func hideApp(path: String) {
-      print("Hide app: \(path)")
-      hiddenAppPaths.insert(path)
+      hideApps(paths: [path])
+   }
+
+   func hideApps(paths: Set<String>) {
+      hiddenAppPaths.formUnion(paths)
       loadAppGridItems(appsPerPage: settingsManager.settings.appsPerPage)
    }
-   
+
    func unhideApp(path: String, appsPerPage: Int) {
-      print("Unhide app: \(path)")
-      hiddenAppPaths.remove(path)
+      unhideApps(paths: [path], appsPerPage: appsPerPage)
+   }
+
+   func unhideApps(paths: Set<String>, appsPerPage: Int) {
+      hiddenAppPaths.subtract(paths)
       loadAppGridItems(appsPerPage: appsPerPage)
    }
-   
+
    func getHiddenApps() -> [AppInfo] {
-      let allApps = discoverApps()
-      return allApps.filter { hiddenAppPaths.contains($0.path) }
+      return discoverApps().filter { hiddenAppPaths.contains($0.path) }
    }
-   
-   private func isItemHidden(_ item: AppGridItem) -> Bool {
+
+   private func withoutHiddenApps(_ item: AppGridItem) -> AppGridItem? {
       switch item {
       case .app(let app):
-         return hiddenAppPaths.contains(app.path)
-      case .folder(_):
-         return false
+         return hiddenAppPaths.contains(app.path) ? nil : item
+      case .folder(var folder):
+         folder.apps.removeAll { hiddenAppPaths.contains($0.path) }
+         return folder.apps.isEmpty ? nil : .folder(folder)
       case .category:
-         return false
+         return item
       }
    }
-   
+
+   // MARK: - App changes
+
+   /// An empty name restores the original one
+   func renameApp(path: String, to name: String) {
+      let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+      customNames[path] = name.isEmpty || name == appCache[path]?.originalName ? nil : name
+      loadAppGridItems(appsPerPage: settingsManager.settings.appsPerPage)
+   }
+
+   func updateFolder(_ folder: Folder) {
+      guard let place = GridEditor.locate(folder.id, in: pages) else { return }
+      pages[place.page][place.index] = .folder(folder)
+   }
+
    func incrementOpenCount(forPath path: String) {
-      print("Increment open count for app at path: \(path)")
-      var updated = false
-      
-      for pageIndex in 0..<pages.count {
-         for itemIndex in 0..<pages[pageIndex].count {
-            let item = pages[pageIndex][itemIndex]
-            
-            switch item {
+      incrementOpenCounts(forPaths: [path])
+   }
+
+   func incrementOpenCounts(forPaths paths: Set<String>) {
+      func opened(_ app: AppInfo) -> AppInfo {
+         guard paths.contains(app.path) else { return app }
+         var app = app
+         app.openCount += 1
+         app.lastOpenedDate = Date()
+         appCache[app.path]?.app.lastOpenedDate = app.lastOpenedDate
+         return app
+      }
+
+      var changed = false
+      var updated = pages
+      for page in updated.indices {
+         for index in updated[page].indices where !updated[page][index].appPaths.isDisjoint(with: paths) {
+            changed = true
+            switch updated[page][index] {
             case .app(let app):
-               if app.path == path {
-                  let updatedApp = AppInfo(
-                     name: app.name,
-                     icon: app.icon,
-                     path: app.path,
-                     bundleId: app.bundleId,
-                     lastOpenedDate: app.lastOpenedDate,
-                     installDate: app.installDate,
-                     page: app.page,
-                     openCount: app.openCount + 1
-                  )
-                  pages[pageIndex][itemIndex] = .app(updatedApp)
-                  updated = true
-                  break
-               }
-            case .folder(let folder):
-               // Check if the app is in the folder
-               if let appIndex = folder.apps.firstIndex(where: { $0.path == path }) {
-                  var updatedApps = folder.apps
-                  let app = updatedApps[appIndex]
-                  updatedApps[appIndex] = AppInfo(
-                     name: app.name,
-                     icon: app.icon,
-                     path: app.path,
-                     bundleId: app.bundleId,
-                     lastOpenedDate: app.lastOpenedDate,
-                     installDate: app.installDate,
-                     page: app.page,
-                     openCount: app.openCount + 1
-                  )
-                  let updatedFolder = Folder(name: folder.name, page: folder.page, apps: updatedApps)
-                  pages[pageIndex][itemIndex] = .folder(updatedFolder)
-                  updated = true
-                  break
-               }
+               updated[page][index] = .app(opened(app))
+            case .folder(var folder):
+               folder.apps = folder.apps.map(opened)
+               updated[page][index] = .folder(folder)
             case .category:
                break
             }
-            
-            if updated {
-               break
-            }
-         }
-         
-         if updated {
-            break
          }
       }
-      
-      if updated {
-         saveAppGridItems()
-      }
+      guard changed else { return }
+      pages = updated
+      saveAppGridItems()
    }
 }

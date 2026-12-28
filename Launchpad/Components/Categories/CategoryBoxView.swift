@@ -4,8 +4,7 @@ struct CategoryBoxView: View {
    let category: Category
    let allApps: [AppInfo]
    let settings: LaunchpadSettings
-   let layout: LayoutMetrics
-   let onItemTap: (AppGridItem) -> Void
+   let width: CGFloat
 
    @Environment(\.colorScheme) private var colorScheme
 
@@ -25,20 +24,21 @@ struct CategoryBoxView: View {
             .padding(.leading, 16)
             .padding(.top, 16)
 
+         let layout = LayoutMetrics(cellWidth: (width - 32) / CGFloat(settings.categoryColumns), iconSize: settings.iconSize, showLabels: settings.showLabels)
          LazyVGrid(
-            columns: GridLayoutUtility.createFlexibleGridColumns(count: settings.categoryColumns, spacing: 12),
-            spacing: 8
+            columns: GridLayoutUtility.createGridColumns(count: settings.categoryColumns, cellWidth: layout.cellWidth, spacing: 0),
+            alignment: .leading,
+            spacing: 0
          ) {
             ForEach(previewApps) { app in
-               AppIconView(app: app, layout: layout, scale: 1.0)
-                  .onTapGesture { onItemTap(.app(app)) }
-            }
-
-            // Fill remaining spots with placeholders
-            ForEach(0..<max(0, settings.categoryColumns * settings.categoryRows - previewApps.count), id: \.self) { _ in
-               placeholderBox()
+               AppGridItemView(item: .app(app), layout: layout, settings: settings)
+                  .onTapGesture { AppLauncher.launch(path: app.path) }
+                  .contextMenu { ItemContextMenu(item: .app(app)) }
+                  .onDrag { GridDrop.provider(for: .app(app)) }
+                  .frame(width: layout.cellWidth, height: layout.cellHeight)
             }
          }
+         .frame(height: layout.cellHeight * CGFloat(settings.categoryRows), alignment: .top)
          .padding(.horizontal, 16)
          .padding(.bottom, 16)
       }
@@ -62,15 +62,8 @@ struct CategoryBoxView: View {
       .contentShape(Rectangle())
       .onTapGesture {
          if !categoryApps.isEmpty {
-            onItemTap(.category(category))
+            LauncherState.shared.open(.category(category))
          }
       }
-   }
-
-   private func placeholderBox() -> some View {
-      RoundedRectangle(cornerRadius: 12)
-         .fill(Color.clear)
-         .frame(maxWidth: .infinity)
-         .aspectRatio(1, contentMode: .fit)
    }
 }

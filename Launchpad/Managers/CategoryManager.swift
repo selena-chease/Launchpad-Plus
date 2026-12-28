@@ -55,7 +55,7 @@ final class CategoryManager: ObservableObject {
 
    func getAppsForCategory(category: Category, from allApps: [AppInfo]) -> [AppInfo] {
       let appsByPath = Dictionary(uniqueKeysWithValues: allApps.unique(by: \.path).map { ($0.path, $0) })
-      return category.appPaths.compactMap { appsByPath[$0] }
+      return category.appPaths.compactMap { appsByPath[$0] }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
    }
 
    func importCategories() -> (success: Bool, message: String) {
@@ -131,15 +131,18 @@ final class CategoryManager: ObservableObject {
       return result
    }
 
+   func serializeCategories() -> [[String: Any]] {
+      categories.map { ["id": $0.id.uuidString, "name": $0.name, "appPaths": $0.appPaths.sorted()] }
+   }
+
+   func replaceCategories(with data: [[String: Any]]) {
+      categories = parseCategoriesFromData(data)
+      saveCategories()
+   }
+
    private func exportCategoriesToJSON(filePath: URL) -> (success: Bool, message: String) {
       do {
-         let exportData = categories.map { category in [
-            "id": category.id.uuidString,
-            "name": category.name,
-            "appPaths": Array(category.appPaths)
-         ]}
-
-         let jsonData = try JSONSerialization.data(withJSONObject: exportData, options: .prettyPrinted)
+         let jsonData = try JSONSerialization.data(withJSONObject: serializeCategories(), options: .prettyPrinted)
          try jsonData.write(to: filePath)
          print("Categories export finished successfully to \(filePath.path)")
          return (true, "Categories export finished successfully to \n\(filePath.path)")

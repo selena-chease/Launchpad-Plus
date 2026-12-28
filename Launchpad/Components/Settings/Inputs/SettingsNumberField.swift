@@ -12,7 +12,7 @@ struct SettingsNumberField: View {
             .foregroundColor(.secondary)
          
          HStack {
-            TextField(title, value: $value, format: .number)
+            TextField(title, value: Binding(get: { value }, set: { value = min(max($0, range.lowerBound), range.upperBound) }), format: .number)
                .textFieldStyle(.roundedBorder)
                .frame(width: 60)
             

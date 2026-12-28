@@ -14,19 +14,9 @@ struct FeaturesSettings: View {
 
             SettingsToggle(
                title: L10n.startAtLogin,
-               isOn: Binding(
-                  get: { settings.startAtLogin },
-                  set: { newValue in
-                     settings.startAtLogin = newValue
-                     if newValue {
-                        LoginItemManager.shared.enableLoginItem()
-                     } else {
-                        LoginItemManager.shared.disableLoginItem()
-                     }
-                  }
-               )
+               isOn: $settings.startAtLogin
             )
-            
+
             SettingsToggle(
                title: L10n.resetOnRelaunch,
                isOn: $settings.resetOnRelaunch
@@ -42,6 +32,9 @@ struct FeaturesSettings: View {
                isOn: $settings.enableIconAnimation
             )
             
+            SettingsToggle(title: L10n.closeOnEmptyClick, isOn: $settings.closeOnEmptyClick)
+            SettingsToggle(title: L10n.showHiddenInSearch, isOn: $settings.showHiddenInSearch)
+
             SettingsSlider(
                title: L10n.dropAnimationDelay,
                value: $settings.dropDelay,

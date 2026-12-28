@@ -34,6 +34,34 @@ struct LaunchpadSettings: Codable, Equatable {
    var productKey: String
    var customAppLocations: [String]
 
+   // MARK: - Layout Mode
+   var layoutMode: LayoutMode = .paged
+   var windowMode = false
+   var freeLayout = false
+   var showLabels = true
+   var displayMargins: [String: Double] = [:]
+   var sortOrder: SortOrder = .defaultLayout
+
+   // MARK: - Launching
+   var hotKey: HotKey?
+   var hotCorner: HotCorner = .none
+   var hotCornerModifier: CornerModifier = .none
+   var useF4Key = false
+   var usePinchGesture = false
+   var launchScreen: LaunchScreen = .mouse
+   var showMenuBarIcon = false
+   var showDockIcon = true
+   var dockMenu: DockMenuContent = .recent
+   var closeOnEmptyClick = true
+   var showHiddenInSearch = false
+
+   // MARK: - Ranges
+   static let columnRange = 2...20
+   static let rowRange = 2...15
+   static let folderColumnRange = 2...10
+   static let folderRowRange = 1...8
+   static let categoryRange = 2...4
+
    // MARK: - Defaults
    static let defaultColumns = 7
    static let defaultRows = 5
@@ -54,8 +82,6 @@ struct LaunchpadSettings: Codable, Equatable {
    static let defaultShowIconsInSearch = true
    static let defaultBackgroundType: BackgroundType = .default
    static let defaultBackgroundBlur: Double = 10.0
-
-
 
    // MARK: - Initializer
    init(
@@ -84,26 +110,26 @@ struct LaunchpadSettings: Codable, Equatable {
       customAppLocations: [String] = []
    ) {
       // Layout
-      self.columns = max(4, min(12, columns))
-      self.rows = max(3, min(10, rows))
-      self.iconSize = max(20, min(200, iconSize))
-      self.margin = max(0, min(300, margin))
-      self.folderColumns = max(3, min(10, folderColumns))
-      self.folderRows = max(3, min(8, folderRows))
-      self.categoryColumns = max(2, min(4, categoryColumns))
-      self.categoryRows = max(2, min(4, categoryRows))
+      self.columns = columns
+      self.rows = rows
+      self.iconSize = iconSize
+      self.margin = margin
+      self.folderColumns = folderColumns
+      self.folderRows = folderRows
+      self.categoryColumns = categoryColumns
+      self.categoryRows = categoryRows
 
       // Interaction
-      self.dropDelay = max(0.0, min(3.0, dropDelay))
+      self.dropDelay = dropDelay
       self.scrollDebounceInterval = scrollDebounceInterval
       self.scrollActivationThreshold = scrollActivationThreshold
       self.enableIconAnimation = enableIconAnimation
 
       // Appearance
-      self.transparency = max(0.0, min(2.0, transparency))
+      self.transparency = transparency
       self.backgroundType = backgroundType
       self.customBackgroundPath = customBackgroundPath
-      self.backgroundBlur = max(0.0, min(30.0, backgroundBlur))
+      self.backgroundBlur = backgroundBlur
       self.labelFontColor = labelFontColor
 
       // Behavior
@@ -115,5 +141,7 @@ struct LaunchpadSettings: Codable, Equatable {
       // Advanced
       self.productKey = productKey
       self.customAppLocations = customAppLocations
+
+      self = clamped()
    }
 }

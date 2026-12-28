@@ -2,484 +2,452 @@ import AppKit
 import SwiftUI
 
 struct PagedGridView: View {
-   @EnvironmentObject private var settingsManager: SettingsManager
+   let pages: [[AppGridItem]]
+   let settings: LaunchpadSettings
+   @ObservedObject var state: LauncherState
 
-   @Binding var pages: [[AppGridItem]]
-   @Binding var showSettings: Bool
-
-   @State private var currentPage = 1
-   @State private var lastScrollTime = Date.distantPast
-   @State private var accumulatedScrollX: CGFloat = 0
-   @State private var accumulatedScrollY: CGFloat = 0
-   @State private var hasChangedPageInCurrentGesture = false
+   @State private var searchResults: [AppInfo] = []
+   @State private var searchIndex = 0
+   @State private var folderIndex: Int?
+   @State private var pager = PagerOffset()
+   @State private var input = PagerInput()
    @State private var eventMonitor: Any?
-   @State private var searchText = ""
-   @State private var selectedSearchIndex = 0
-   @State private var draggedItem: AppGridItem?
-   @State private var hoveredItem: AppGridItem?
-   @State private var selectedFolder: Folder?
-   @State private var sortOrder: SortOrder = SortOrder.defaultLayout
-   @State private var selectedCategory: Category?
-   @State private var isEditMode = false
 
-   // Mouse drag state
-   @State private var dragStartPage = 1
-   @State private var dragOffset: CGFloat = 0
-   @State private var pageWidth: CGFloat = 0
-
-   private var totalPages: Int {
-      return pages.count + 1  // +1 for category page
+   private var lastPage: Int { pages.count }
+   private var isPaged: Bool { settings.layoutMode == .paged }
+   private var openFolder: Folder? {
+      state.openFolderId.flatMap { id in pages.joined().first { $0.id == id }?.folder }
    }
 
    var body: some View {
-      VStack(spacing: 0) {
-         SearchBarView(
-            searchText: $searchText,
-            sortOrder: $sortOrder,
-            onSortChange: handleSort,
-            onSettingsOpen: { showSettings = true },
-            transparency: settingsManager.settings.transparency,
-            showIcons: settingsManager.settings.showIconsInSearch
-         )
+      ZStack {
+         VStack(spacing: 0) {
+            SearchBarView(
+               searchText: $state.searchText,
+               sortOrder: settings.sortOrder,
+               onSortChange: handleSort,
+               onSettingsOpen: { state.showSettings = true },
+               transparency: settings.transparency,
+               showIcons: settings.showIconsInSearch
+            )
 
-         GeometryReader { geo in
-            Group {
-               if searchText.isEmpty {
-                  HStack(spacing: 0) {
-                     // Category page
-                     CategoryPageView(
-                        allApps: allApps(),
-                        settings: settingsManager.settings,
-                        onItemTap: handleTap
-                     )
-                     .frame(width: geo.size.width, height: geo.size.height)
+            GeometryReader { geo in
+               let layout = LayoutMetrics(
+                  size: geo.size, columns: settings.columns, rows: settings.rows, iconSize: settings.iconSize,
+                  margin: settings.windowMode ? 0 : settings.margin(for: state.displayName), showLabels: settings.showLabels
+               )
+               ZStack {
+                  // The grid stays in place during a search, so its position is kept
+                  grid(size: geo.size, layout: layout)
+                     .opacity(state.searchText.isEmpty ? 1 : 0)
+                     .allowsHitTesting(state.searchText.isEmpty)
 
-                     // Regular app pages
-                     ForEach(pages.indices, id: \.self) { pageIndex in
-                        SinglePageView(
-                           pages: $pages,
-                           draggedItem: $draggedItem,
-                           hoveredItem: $hoveredItem,
-                           isEditMode: $isEditMode,
-                           canEdit: sortOrder == .defaultLayout,
-                           pageIndex: pageIndex,
-                           settings: settingsManager.settings,
-                           isFolderOpen: selectedFolder != nil,
-                           onItemTap: handleTap
-                        )
-                        .frame(width: geo.size.width, height: geo.size.height)
+                  if !state.searchText.isEmpty {
+                     SearchResultsView(apps: searchResults, settings: settings, layout: layout, selectedIndex: searchIndex)
+                  }
+               }
+               .onAppear { input.pageWidth = geo.size.width }
+               .onChange(of: geo.size.width) { _, width in input.pageWidth = width }
+            }
+            .opacity(state.openFolderId != nil || state.selectedCategory != nil ? LaunchpadConstants.dimmedOpacity : 1)
+
+            if isPaged {
+               PageIndicatorView(currentPage: $state.currentPage, pageCount: lastPage + 1)
+                  .opacity(state.searchText.isEmpty && !state.hasOverlay ? 1 : 0)
+            }
+         }
+
+         if isPaged && state.searchText.isEmpty && !state.hasOverlay {
+            HStack {
+               DropZoneView(isLeading: true, isEnabled: state.currentPage > 1, transparency: settings.transparency) { turnPage(-1) }
+               Spacer().allowsHitTesting(false)
+               DropZoneView(isLeading: false, isEnabled: true, transparency: settings.transparency) { turnPage(1, createPage: true) }
+            }
+            // Only there during a drag; otherwise it would take clicks from the outer icons
+            .allowsHitTesting(NSEvent.pressedMouseButtons != 0 || state.draggedItem != nil)
+         }
+
+         if let folder = openFolder {
+            FolderDetailView(folder: folder, settings: settings, state: state, selectedIndex: folderIndex)
+               .transition(.scale(scale: 0.85).combined(with: .opacity))
+         }
+
+         if let category = state.selectedCategory {
+            CategoryDetailView(category: category, allApps: pages.joined().flatMap(\.allApps), settings: settings, state: state)
+               .transition(.scale(scale: 0.85).combined(with: .opacity))
+         }
+      }
+      .onAppear(perform: startEventMonitoring)
+      .onDisappear(perform: stopEventMonitoring)
+      .onChange(of: state.searchText) { updateSearch() }
+      .onChange(of: pages) { updateSearch(keepSelection: true) }
+      .onChange(of: state.openFolderId) { folderIndex = nil }
+      .onChange(of: state.openings) { resetPager() }
+   }
+
+   // MARK: - Grid
+
+   @ViewBuilder
+   private func grid(size: CGSize, layout: LayoutMetrics) -> some View {
+      if isPaged {
+         OffsetView(pager: pager) {
+            HStack(spacing: 0) {
+               ForEach(0...lastPage, id: \.self) { page in
+                  Group {
+                     // Only the visible page and its neighbours exist
+                     if abs(page - state.currentPage) > 1 {
+                        Color.clear
+                     } else if page == 0 {
+                        CategoryPageView(allApps: pages.joined().flatMap(\.allApps), settings: settings)
+                     } else {
+                        SinglePageView(items: pages[page - 1], page: page - 1, layout: layout, settings: settings, state: state)
                      }
                   }
-                  .offset(x: calculatePageOffset(width: geo.size.width))
-                  .animation(LaunchpadConstants.springAnimation, value: currentPage)
-                  .padding(.bottom, 16)
-               } else {
-                  SearchResultsView(
-                     apps: filteredApps(),
-                     settings: settingsManager.settings,
-                     selectedIndex: selectedSearchIndex,
-                     onItemTap: handleTap
-                  )
-                  .frame(width: geo.size.width, height: geo.size.height)
+                  .frame(width: size.width, height: size.height)
                }
             }
-            .onAppear { pageWidth = geo.size.width }
-            .onChange(of: geo.size.width) { oldValue, newValue in pageWidth = newValue }
+            .offset(x: -CGFloat(state.currentPage) * size.width)
+            .animation(LaunchpadConstants.springAnimation, value: state.currentPage)
          }
-         PageIndicatorView(
-            currentPage: $currentPage,
-            pageCount: totalPages,
-            isFolderOpen: selectedFolder != nil,
-            searchText: searchText,
-            settings: settingsManager.settings
-         )
+         .frame(width: size.width, height: size.height, alignment: .leading)
+         .clipped()
+      } else {
+         ScrollingGridView(pages: pages, layout: layout, settings: settings, state: state)
       }
-      .onAppear(perform: setupEventMonitoring)
-      .onDisappear(perform: cleanupEventMonitoring)
-      .onChange(of: searchText) {
-         selectedSearchIndex = 0
-      }
-
-      FolderDetailView(
-         pages: $pages,
-         folder: $selectedFolder,
-         settings: settingsManager.settings,
-         onItemTap: handleTap
-      )
-
-      CategoryDetailView(
-         category: $selectedCategory,
-         allApps: allApps(),
-         settings: settingsManager.settings,
-         onItemTap: handleTap
-      )
-
-      PageDropZonesView(
-         currentPage: currentPage,
-         totalPages: totalPages,
-         draggedItem: draggedItem,
-         onNavigateLeft: navigateToPreviousPage,
-         onNavigateRight: { navigateToNextPage(allowCreatePage: true) },
-         transparency: settingsManager.settings.transparency
-      )
    }
 
-   private func calculatePageOffset(width: CGFloat) -> CGFloat {
-      -CGFloat(currentPage) * width + dragOffset
+   private func handleSort(_ order: SortOrder) {
+      var updated = settings
+      updated.sortOrder = order
+      SettingsManager.shared.saveSettings(newSettings: updated)
+      state.selection = []
+      withAnimation(LaunchpadConstants.springAnimation) {
+         AppManager.shared.sortItems(by: order, appsPerPage: settings.appsPerPage)
+         state.currentPage = min(max(state.currentPage, 1), AppManager.shared.pages.count)
+      }
    }
 
-   private func filteredApps() -> [AppInfo] {
-      guard !searchText.isEmpty else { return [] }
+   private func updateSearch(keepSelection: Bool = false) {
+      state.currentPage = min(state.currentPage, lastPage)
+      guard !state.searchText.isEmpty else {
+         searchResults = []
+         return
+      }
+      if state.openFolderId != nil { state.openFolder(nil) }
+      state.selectedCategory = nil
 
-      let searchTerm = searchText.lowercased()
-      return pages.flatMap { $0 }.flatMap { item -> [AppInfo] in
-         switch item {
-         case .app(let app):
-            return app.name.lowercased().contains(searchTerm) ? [app] : []
-         case .folder(let folder):
-            if folder.name.lowercased().contains(searchTerm) {
-               return folder.apps
-            } else {
-               return folder.apps.filter { $0.name.lowercased().contains(searchTerm) }
-            }
-         case .category:
-            return []
+      var apps = pages.joined().flatMap(\.allApps)
+      if settings.showHiddenInSearch { apps += AppManager.shared.getHiddenApps() }
+      var results = SearchHelper.search(state.searchText, in: apps)
+      // A folder's name finds everything in it
+      let found = Set(results.map(\.path))
+      results += pages.joined().compactMap(\.folder)
+         .filter { SearchHelper.matches(state.searchText, name: $0.name) }
+         .flatMap(\.apps).filter { !found.contains($0.path) }
+      searchResults = results
+      searchIndex = keepSelection ? min(searchIndex, max(results.count - 1, 0)) : 0
+   }
+
+   // MARK: - Page turning
+
+   private func turnPage(_ step: Int, createPage: Bool = false) {
+      let target = state.currentPage + step
+      if createPage && target > lastPage && AppManager.shared.sortOrder == .defaultLayout {
+         // One empty page is enough; it disappears again if nothing is dropped there
+         guard pages.last?.isEmpty == false else { return }
+         AppManager.shared.pages.append([])
+         withAnimation(LaunchpadConstants.springAnimation) { state.currentPage = target }
+         return
+      }
+      withAnimation(LaunchpadConstants.springAnimation) {
+         state.currentPage = min(max(target, 0), lastPage)
+         pager.value = 0
+      }
+   }
+
+   private func resetPager() {
+      pager.value = 0
+      input.reset()
+   }
+
+   private func follow(_ distance: CGFloat) {
+      // Rubber band beyond the first and last page
+      let isAtEnd = (state.currentPage == 0 && distance > 0) || (state.currentPage == lastPage && distance < 0)
+      pager.value = isAtEnd ? distance / 3 : min(max(distance, -input.pageWidth), input.pageWidth)
+   }
+
+   private func settle(velocity: CGFloat, threshold: CGFloat) {
+      let distance = pager.value
+      if distance < -threshold || velocity < -12 && distance < 0 {
+         turnPage(1)
+      } else if distance > threshold || velocity > 12 && distance > 0 {
+         turnPage(-1)
+      } else {
+         withAnimation(LaunchpadConstants.springAnimation) { pager.value = 0 }
+      }
+   }
+
+   // MARK: - Events
+
+   private func startEventMonitoring() {
+      guard eventMonitor == nil else { return }
+      let events: NSEvent.EventTypeMask = [.scrollWheel, .keyDown, .flagsChanged, .leftMouseDown, .leftMouseDragged, .leftMouseUp, .otherMouseDown]
+      eventMonitor = NSEvent.addLocalMonitorForEvents(matching: events) { event in
+         // Dialogs and panels have their own windows
+         guard event.window === LauncherWindowController.shared.window, event.window?.attachedSheet == nil else { return event }
+         switch event.type {
+         case .scrollWheel: return handleScroll(event)
+         case .keyDown: return handleKey(event)
+         case .flagsChanged: handleFlags(event)
+         case .leftMouseDown, .leftMouseDragged, .leftMouseUp: handleMouse(event)
+         case .otherMouseDown: return handleSideButton(event)
+         default: break
          }
+         return event
       }
    }
 
-   private func allApps() -> [AppInfo] {
-      pages.flatMap { $0 }.compactMap { item in
-         if case .app(let app) = item {
-            return app
+   private func stopEventMonitoring() {
+      if let eventMonitor { NSEvent.removeMonitor(eventMonitor) }
+      eventMonitor = nil
+   }
+
+   // The monitor keeps the first version of this view, so handlers must read the current values from the managers
+   private var canTurnPages: Bool {
+      let settings = SettingsManager.shared.settings
+      return settings.layoutMode == .paged && state.searchText.isEmpty && !state.hasOverlay
+   }
+
+   private func handleScroll(_ event: NSEvent) -> NSEvent? {
+      guard canTurnPages else { return event }
+      let live = current
+      let settings = live.settings
+      let deltaX = event.scrollingDeltaX, deltaY = event.scrollingDeltaY
+
+      // Trackpad: the page follows the fingers
+      if event.phase != [] || event.momentumPhase != [] {
+         guard event.momentumPhase == [] else { return input.isVertical && state.currentPage == 0 ? event : nil }
+         if event.phase.contains(.began) || event.phase.contains(.mayBegin) {
+            input.beginSwipe()
+         }
+         if !input.hasDirection && (deltaX != 0 || deltaY != 0) {
+            input.hasDirection = true
+            input.isVertical = abs(deltaY) > abs(deltaX)
+         }
+         // The categories scroll vertically themselves
+         if input.isVertical && state.currentPage == 0 { return event }
+         let delta = input.isVertical ? deltaY : deltaX
+         if event.phase.contains(.changed) || event.phase.contains(.began) {
+            input.distance += delta
+            input.velocity = delta
+            live.follow(input.distance)
+         } else if event.phase.contains(.ended) || event.phase.contains(.cancelled) {
+            live.settle(velocity: input.velocity, threshold: settings.scrollActivationThreshold)
+            input.beginSwipe()
          }
          return nil
       }
-   }
 
-   private func handleTap(item: AppGridItem) {
-      switch item {
-      case .app(let app):
-         AppLauncher.launch(path: app.path)
-      case .folder(let folder):
-         selectedFolder = folder
-      case .category(let category):
-         selectedCategory = category
-      }
-   }
-
-   private func setupEventMonitoring() {
-      eventMonitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .keyDown, .keyUp, .flagsChanged, .leftMouseDown, .leftMouseDragged, .leftMouseUp]) { event in
-         switch event.type {
-         case .scrollWheel:
-            return handleScrollEvent(event: event)
-         case .keyDown:
-            return handleKeyEvent(event: event)
-         case .flagsChanged:
-            return handleFlagsChanged(event: event)
-         case .leftMouseDown:
-            return handleMouseDown(event: event)
-         case .leftMouseDragged:
-            return handleMouseDragged(event: event)
-         case .leftMouseUp:
-            return handleMouseUp(event: event)
-         default:
-            return event
-         }
-      }
-
-      NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { notification in
-         guard let activatedApp = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
-
-         Task { @MainActor in
-            if activatedApp.bundleIdentifier == Bundle.main.bundleIdentifier {
-               handleAppActivation()
-            } else {
-               AppLauncher.exit()
-            }
-         }
-      }
-   }
-
-   private func cleanupEventMonitoring() {
-      if let monitor = eventMonitor {
-         NSEvent.removeMonitor(monitor)
-         eventMonitor = nil
-      }
-   }
-
-   private func handleScrollEvent(event: NSEvent) -> NSEvent? {
-      guard searchText.isEmpty && selectedFolder == nil && selectedCategory == nil && showSettings == false else { return event }
-
-      let absX = abs(event.scrollingDeltaX)
-      let absY = abs(event.scrollingDeltaY)
-
-      // Support both horizontal (trackpad) and vertical (mouse wheel) scrolling
-      guard (absX > 0 || absY > 0) else { return event }
-
+      // Mouse wheel: one page per turn, then wait for the debounce interval
+      let isVertical = abs(deltaY) > abs(deltaX)
+      if isVertical && state.currentPage == 0 { return event }
       let now = Date()
-      let timeSinceLastScroll = now.timeIntervalSince(lastScrollTime)
-
-      // Detect new gesture: reset accumulation if enough time passed, but keep the page change flag longer
-      if timeSinceLastScroll > 0.3 {
-         accumulatedScrollX = 0
-         accumulatedScrollY = 0
+      guard now.timeIntervalSince(input.lastPageTurn) >= settings.scrollDebounceInterval else { return nil }
+      if now.timeIntervalSince(input.lastWheelEvent) > 0.3 { input.wheelDistance = 0 }
+      input.lastWheelEvent = now
+      // Wheels without precise deltas report lines
+      input.wheelDistance += (isVertical ? deltaY : deltaX) * (event.hasPreciseScrollingDeltas ? 1 : 40)
+      if abs(input.wheelDistance) >= settings.scrollActivationThreshold {
+         live.turnPage(input.wheelDistance < 0 ? 1 : -1)
+         input.wheelDistance = 0
+         input.lastPageTurn = now
       }
-
-      // Only reset the page change flag after a longer pause (gesture truly ended)
-      if event.phase == .began || event.phase == .ended || event.phase == .cancelled || timeSinceLastScroll > 0.8 {
-         hasChangedPageInCurrentGesture = false
-      }
-
-      // If we already changed page in this gesture, ignore further scrolling
-      guard !hasChangedPageInCurrentGesture else { return event }
-
-      // Update last scroll time
-      lastScrollTime = now
-
-      // Determine which direction has more movement and accumulate accordingly
-      if absX >= absY {
-         // Horizontal scroll (trackpad swipe)
-         accumulatedScrollY = 0
-         accumulatedScrollX += event.scrollingDeltaX
-
-         if accumulatedScrollX <= -settingsManager.settings.scrollActivationThreshold {
-            currentPage = min(currentPage + 1, totalPages - 1)
-            hasChangedPageInCurrentGesture = true
-            accumulatedScrollX = 0
-            return nil
-         } else if accumulatedScrollX >= settingsManager.settings.scrollActivationThreshold {
-            currentPage = max(currentPage - 1, 0)
-            hasChangedPageInCurrentGesture = true
-            accumulatedScrollX = 0
-            return nil
-         }
-      } else {
-         // Vertical scroll (mouse wheel) - disabled on category page
-         guard currentPage != 0 else { return event }
-
-         accumulatedScrollX = 0
-         accumulatedScrollY += event.scrollingDeltaY
-
-         if accumulatedScrollY <= -settingsManager.settings.scrollActivationThreshold {
-            currentPage = min(currentPage + 1, totalPages - 1)
-            hasChangedPageInCurrentGesture = true
-            accumulatedScrollY = 0
-            return nil
-         } else if accumulatedScrollY >= settingsManager.settings.scrollActivationThreshold {
-            currentPage = max(currentPage - 1, 0)
-            hasChangedPageInCurrentGesture = true
-            accumulatedScrollY = 0
-            return nil
-         }
-      }
-
-      return event
+      return nil
    }
 
-   private func handleMouseDown(event: NSEvent) -> NSEvent? {
-      guard searchText.isEmpty && selectedFolder == nil && selectedCategory == nil && showSettings == false else { return event }
-      guard draggedItem == nil && hoveredItem == nil && !isEditMode else { return event }
-
-      dragOffset = 0
-      dragStartPage = currentPage
-
-      return event
-   }
-
-   private func handleMouseDragged(event: NSEvent) -> NSEvent? {
-      guard searchText.isEmpty && selectedFolder == nil && selectedCategory == nil && showSettings == false else { return event }
-      guard draggedItem == nil && hoveredItem == nil && !isEditMode else { return event }
-
-      dragOffset += event.deltaX
-      if pageWidth > 0 {
-         let limit = pageWidth * 1.2  // Allow slight rubber-banding
-         dragOffset = min(max(dragOffset, -limit), limit)
-      }
-
-      return event
-   }
-
-   private func handleMouseUp(event: NSEvent) -> NSEvent? {
-      guard searchText.isEmpty && selectedFolder == nil && selectedCategory == nil && showSettings == false else { dragOffset = 0; return event}
-      guard draggedItem == nil && hoveredItem == nil && !isEditMode else { dragOffset = 0; return event }
-
-      let width = pageWidth > 0 ? pageWidth : LaunchpadConstants.pageChangeThreshold
-      let threshold = max(width * 0.15, 60)
-      if dragOffset < -threshold {
-         withAnimation(LaunchpadConstants.springAnimation) {
-            currentPage = min(dragStartPage + 1, totalPages - 1)
-            dragOffset = 0
+   private func handleMouse(_ event: NSEvent) {
+      switch event.type {
+      case .leftMouseDown:
+         // Whatever was dragged before, that drag is over
+         state.endDrag()
+         state.didSwipe = false
+         input.isMouseSwipe = canTurnPages && state.hoveredItem == nil && !state.isEditMode
+         input.distance = 0
+      case .leftMouseDragged where input.isMouseSwipe && state.draggedItem == nil:
+         input.distance += event.deltaX
+         input.velocity = event.deltaX
+         if abs(input.distance) > LaunchpadConstants.dragInitiationThreshold {
+            state.didSwipe = true
+            current.follow(input.distance)
          }
-      } else if dragOffset > threshold {
-         withAnimation(LaunchpadConstants.springAnimation) {
-            currentPage =  max(dragStartPage - 1, 0)
-            dragOffset = 0
-         }
-      } else {
-         withAnimation(LaunchpadConstants.springAnimation) {
-            dragOffset = 0
-         }
-      }
-
-      return event
-   }
-
-   private func handleFlagsChanged(event: NSEvent) -> NSEvent? {
-      // Check if Alt/Option key is pressed
-      let altKeyPressed = event.modifierFlags.contains(.option)
-
-      if altKeyPressed != isEditMode {
-         withAnimation(LaunchpadConstants.fadeAnimation) {
-            isEditMode = altKeyPressed
-         }
-      }
-
-      return event
-   }
-
-   private func handleKeyEvent(event: NSEvent) -> NSEvent? {
-      // Handle special keys
-      switch event.keyCode {
-      case KeyCodeConstants.escape:
-         if !searchText.isEmpty {
-            searchText = ""
-            selectedSearchIndex = 0
-         } else if selectedFolder == nil && selectedCategory == nil {
-            AppLauncher.exit()
-         } else {
-            selectedFolder = nil
-            selectedCategory = nil
-         }
-      case KeyCodeConstants.leftArrow:
-         if !searchText.isEmpty {
-            navigateSearchLeft()
-            return nil
-         } else if selectedFolder == nil && selectedCategory == nil {
-            navigateToPreviousPage()
-         }
-      case KeyCodeConstants.rightArrow:
-         if !searchText.isEmpty {
-            navigateSearchRight()
-            return nil
-         } else if selectedFolder == nil && selectedCategory == nil {
-            navigateToNextPage()
-         }
-      case KeyCodeConstants.downArrow:
-         if !searchText.isEmpty {
-            navigateSearchDown()
-            return nil
-         }
-      case KeyCodeConstants.upArrow:
-         if !searchText.isEmpty {
-            navigateSearchUp()
-            return nil
-         }
-      case KeyCodeConstants.comma:
-         if event.modifierFlags.contains(.command) {
-            showSettings = true
-         }
-      case KeyCodeConstants.r:
-         if event.modifierFlags.contains(.command) {
-            AppManager.shared.refreshApps(appsPerPage: settingsManager.settings.appsPerPage)
-         }
-      case KeyCodeConstants.enter:
-         if selectedCategory != nil {
-            launchAllAppsInCategory()
-         } else {
-            launchSelectedSearchResult()
-         }
+      case .leftMouseUp where input.isMouseSwipe:
+         input.isMouseSwipe = false
+         if pager.value != 0 { current.settle(velocity: input.velocity, threshold: max(input.pageWidth * 0.15, 60)) }
       default:
          break
       }
-
-      return event
    }
 
-   private func navigateToPreviousPage() {
-      guard currentPage > 0 else { return }
+   private func handleSideButton(_ event: NSEvent) -> NSEvent? {
+      guard canTurnPages, event.buttonNumber == 3 || event.buttonNumber == 4 else { return event }
+      current.turnPage(event.buttonNumber == 3 ? -1 : 1)
+      return nil
+   }
 
-      withAnimation(LaunchpadConstants.springAnimation) {
-         currentPage = currentPage - 1
+   private func handleFlags(_ event: NSEvent) {
+      let isEditMode = event.modifierFlags.intersection([.option, .command, .control, .shift]) == .option && !state.showSettings
+      if isEditMode != state.isEditMode { state.isEditMode = isEditMode }
+   }
+
+   private func handleKey(_ event: NSEvent) -> NSEvent? {
+      if state.isRecordingHotKey { return event }
+      // Return and the arrow keys belong to the input method while composing
+      if let editor = event.window?.firstResponder as? NSTextView, editor.hasMarkedText() { return event }
+
+      let live = current
+      let command = event.modifierFlags.contains(.command)
+      if event.keyCode == KeyCodeConstants.escape {
+         live.handleEscape()
+         return nil
+      }
+      if state.showSettings || state.isEditingName { return event }
+
+      switch event.keyCode {
+      case KeyCodeConstants.leftArrow, KeyCodeConstants.rightArrow, KeyCodeConstants.upArrow, KeyCodeConstants.downArrow:
+         return live.handleArrow(event.keyCode, command: command) ? nil : event
+      case KeyCodeConstants.r where command:
+         AppManager.shared.refreshApps(appsPerPage: live.settings.appsPerPage)
+         return nil
+      case KeyCodeConstants.enter, KeyCodeConstants.keypadEnter:
+         live.handleReturn()
+         return nil
+      default:
+         return event
       }
    }
 
-   private func navigateToNextPage(allowCreatePage: Bool = false) {
-      if currentPage < totalPages - 1 {
-         withAnimation(LaunchpadConstants.springAnimation) {
-            currentPage += 1
-         }
-      } else if allowCreatePage {
-         createNewPage()
+   /// This view with the values of right now
+   private var current: PagedGridView {
+      var view = self
+      view.update(pages: AppManager.shared.pages, settings: SettingsManager.shared.settings)
+      return view
+   }
+
+   private mutating func update(pages: [[AppGridItem]], settings: LaunchpadSettings) {
+      let old = self
+      self = PagedGridView(pages: pages, settings: settings, state: state)
+      _searchResults = old._searchResults
+      _searchIndex = old._searchIndex
+      _folderIndex = old._folderIndex
+      _pager = old._pager
+      _input = old._input
+      _eventMonitor = old._eventMonitor
+   }
+
+   private func handleEscape() {
+      if state.showSettings {
+         state.showSettings = false
+      } else if !state.searchText.isEmpty {
+         state.searchText = ""
+      } else if state.isEditingName {
+         NSApp.keyWindow?.makeFirstResponder(nil)
+      } else if state.openFolderId != nil {
+         state.openFolder(nil)
+      } else if state.selectedCategory != nil {
+         withAnimation(LaunchpadConstants.springAnimation) { state.selectedCategory = nil }
+      } else if !state.selection.isEmpty {
+         state.selection = []
+      } else {
+         AppLauncher.exit()
       }
    }
 
-   private func createNewPage() {
-      pages.append([])
-      withAnimation(LaunchpadConstants.springAnimation) {
-         currentPage = totalPages - 1
+   private func handleArrow(_ key: UInt16, command: Bool) -> Bool {
+      if !state.searchText.isEmpty {
+         guard !command, !searchResults.isEmpty else { return false }
+         searchIndex = move(key, from: searchIndex, count: searchResults.count, columns: settings.columns)
+         return true
+      }
+      if let folder = openFolder {
+         let columns = FolderDetailView.columns(for: folder, settings: settings)
+         folderIndex = folderIndex.map { move(key, from: $0, count: folder.apps.count, columns: columns) } ?? 0
+         return true
+      }
+      guard state.selectedCategory == nil else { return true }
+      if settings.layoutMode == .scroll {
+         guard command, key == KeyCodeConstants.upArrow || key == KeyCodeConstants.downArrow else { return false }
+         state.scrollTarget = key == KeyCodeConstants.upArrow ? .top : .bottom
+      } else if key == KeyCodeConstants.leftArrow {
+         turnPage(-1)
+      } else if key == KeyCodeConstants.rightArrow {
+         turnPage(1)
+      }
+      return true
+   }
+
+   private func move(_ key: UInt16, from index: Int, count: Int, columns: Int) -> Int {
+      switch key {
+      case KeyCodeConstants.leftArrow: return NavigationHelper.navigateLeft(currentIndex: index, itemCount: count)
+      case KeyCodeConstants.rightArrow: return NavigationHelper.navigateRight(currentIndex: index, itemCount: count)
+      case KeyCodeConstants.upArrow: return NavigationHelper.navigateUp(currentIndex: index, itemCount: count, columns: columns)
+      default: return NavigationHelper.navigateDown(currentIndex: index, itemCount: count, columns: columns)
       }
    }
 
-   private func launchSelectedSearchResult() {
-      guard !searchText.isEmpty else { return }
-      let apps = filteredApps()
-      guard selectedSearchIndex >= 0 && selectedSearchIndex < apps.count else { return }
-
-      AppLauncher.launch(path: apps[selectedSearchIndex].path)
-   }
-
-   private func launchAllAppsInCategory() {
-      guard selectedCategory != nil else { return }
-      let categoryApps = CategoryManager.shared.getAppsForCategory(category: selectedCategory!, from: allApps())
-      for app in categoryApps {
-         AppLauncher.launch(path: app.path)
-      }
-   }
-
-   private func handleSort(sortOrder: SortOrder) {
-      AppManager.shared.sortItems(by: sortOrder, appsPerPage: settingsManager.settings.appsPerPage)
-   }
-
-   private func navigateSearchLeft() {
-      let apps = filteredApps()
-      guard !apps.isEmpty else { return }
-
-      selectedSearchIndex = NavigationHelper.navigateLeft(currentIndex: selectedSearchIndex, itemCount: apps.count)
-   }
-
-   private func navigateSearchRight() {
-      let apps = filteredApps()
-      guard !apps.isEmpty else { return }
-
-      selectedSearchIndex = NavigationHelper.navigateRight(currentIndex: selectedSearchIndex, itemCount: apps.count)
-   }
-
-   private func navigateSearchUp() {
-      let apps = filteredApps()
-      guard !apps.isEmpty else { return }
-
-      selectedSearchIndex = NavigationHelper.navigateUp(currentIndex: selectedSearchIndex, itemCount: apps.count, columns: settingsManager.settings.columns)
-   }
-
-   private func navigateSearchDown() {
-      let apps = filteredApps()
-      guard !apps.isEmpty else { return }
-
-      selectedSearchIndex = NavigationHelper.navigateDown(currentIndex: selectedSearchIndex, itemCount: apps.count, columns: settingsManager.settings.columns)
-   }
-
-   private func handleAppActivation() {
-      if settingsManager.settings.resetOnRelaunch {
-         currentPage = 1
-         selectedFolder = nil
-         selectedCategory = nil
-         searchText = ""
-      }
-
-      if !SettingsManager.shared.settings.isActivated {
-         showSettings = true
+   private func handleReturn() {
+      if !state.searchText.isEmpty {
+         guard searchResults.indices.contains(searchIndex) else { return }
+         AppLauncher.launch(path: searchResults[searchIndex].path)
+      } else if let folder = openFolder {
+         guard let folderIndex, folder.apps.indices.contains(folderIndex) else { return }
+         AppLauncher.launch(path: folder.apps[folderIndex].path)
+      } else if let category = state.selectedCategory {
+         let apps = CategoryManager.shared.getAppsForCategory(category: category, from: pages.joined().flatMap(\.allApps))
+         AppLauncher.launch(paths: apps.map(\.path))
+      } else if !state.selection.isEmpty {
+         let apps = pages.joined().filter { state.selection.contains($0.id) }.flatMap(\.allApps)
+         AppLauncher.launch(paths: apps.map(\.path))
       }
    }
 }
 
+/// Gesture bookkeeping that never needs to redraw anything
+@MainActor
+final class PagerInput {
+   var pageWidth: CGFloat = 0
+   var distance: CGFloat = 0
+   var velocity: CGFloat = 0
+   var hasDirection = false
+   var isVertical = false
+   var isMouseSwipe = false
+   var wheelDistance: CGFloat = 0
+   var lastWheelEvent = Date.distantPast
+   var lastPageTurn = Date.distantPast
+
+   func beginSwipe() {
+      distance = 0
+      velocity = 0
+      hasDirection = false
+   }
+
+   func reset() {
+      beginSwipe()
+      isMouseSwipe = false
+      wheelDistance = 0
+   }
+}
+
+/// Moves its content without evaluating it again
+struct OffsetView<Content: View>: View {
+   @ObservedObject var pager: PagerOffset
+   private let content: Content
+
+   init(pager: PagerOffset, @ViewBuilder content: () -> Content) {
+      self.pager = pager
+      self.content = content()
+   }
+
+   var body: some View {
+      content.offset(x: pager.value)
+   }
+}

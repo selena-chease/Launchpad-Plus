@@ -66,7 +66,7 @@ struct HiddenAppsSettings: View {
                unhideAllApps()
             }
          } message: {
-            Text("This will restore all hidden apps to the grid.")
+            Text(L10n.unhideAllMessage)
          }
          .padding(.horizontal, 8)
       }
@@ -82,9 +82,7 @@ struct HiddenAppsSettings: View {
    }
 
    private func unhideAllApps() {
-      for app in hiddenApps {
-         appManager.unhideApp(path: app.path, appsPerPage: settingsManager.settings.appsPerPage)
-      }
+      appManager.unhideApps(paths: Set(hiddenApps.map(\.path)), appsPerPage: settingsManager.settings.appsPerPage)
       refreshHiddenApps()
    }
 }

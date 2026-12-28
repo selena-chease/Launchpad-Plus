@@ -4,41 +4,44 @@ import SwiftUI
 struct AppIconView: View {
    let app: AppInfo
    let layout: LayoutMetrics
-   let scale: CGFloat
-   let labelColor: Color
-
-   init(app: AppInfo, layout: LayoutMetrics, scale: CGFloat, labelColor: Color = Color(nsColor: .labelColor)) {
-      self.app = app
-      self.layout = layout
-      self.scale = scale
-      self.labelColor = labelColor
-   }
+   var scale: CGFloat = 1
+   var showLabel = true
+   var labelColor = Color(nsColor: .labelColor)
 
    var body: some View {
-      VStack(spacing: 8) {
+      VStack(spacing: LayoutMetrics.labelSpacing) {
          Image(nsImage: app.icon)
-            .interpolation(.high)
-            .antialiased(true)
             .resizable()
+            .interpolation(.high)
             .aspectRatio(contentMode: .fit)
             .frame(width: layout.iconSize, height: layout.iconSize)
-            .shadow(color: .black.opacity(0.15), radius: 2, x: 0, y: 1)
+            .scaleEffect(scale)
 
-         Text(app.name)
-            .font(.system(size: layout.fontSize))
-            .foregroundColor(labelColor)
-            .lineLimit(1)
-            .frame(width: layout.cellWidth)
+         if showLabel { ItemLabel(name: app.name, layout: layout, color: labelColor) }
       }
-      .scaleEffect(scale)
-      .contextMenu {
-         CategoryContextMenu(app: app)
+      .contentShape(Rectangle())
+      .help(showLabel ? "" : app.name)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(app.name)
+      .accessibilityAddTraits(.isButton)
+   }
+}
 
-         Divider()
+struct ItemLabel: View {
+   let name: String
+   let layout: LayoutMetrics
+   let color: Color
 
-         Button(action: { AppManager.shared.hideApp(path: app.path) }) {
-            Label(L10n.hideApp, systemImage: "eye.slash")
-         }
-      }
+   @Environment(\.colorScheme) private var theme
+
+   var body: some View {
+      Text(name)
+         .font(.system(size: layout.fontSize))
+         .foregroundColor(color)
+         // Keeps the light text of dark mode readable on bright pictures
+         .shadow(color: .black.opacity(theme == .dark ? 0.6 : 0), radius: 2, y: 1)
+         .lineLimit(1)
+         .truncationMode(.tail)
+         .frame(maxWidth: layout.cellWidth)
    }
 }

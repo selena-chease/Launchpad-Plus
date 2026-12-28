@@ -1,88 +1,42 @@
 import SwiftUI
 
-enum DropZoneDirection {
-   case left
-   case right
-}
-
+/// Turns the page while something is dragged to the left or right edge
 struct DropZoneView: View {
-   let direction: DropZoneDirection
-   let currentPage: Int
-   let totalPages: Int
-   let draggedItem: AppGridItem?
-   let onNavigate: () -> Void
+   let isLeading: Bool
+   let isEnabled: Bool
    let transparency: Double
+   let onNavigate: () -> Void
 
-   @State private var isHovered = false
-   @State private var hoverTimer: Timer?
-
-   private var canNavigate: Bool {
-      switch direction {
-      case .left: return currentPage > 0
-      case .right: return true // Always allow right navigation to create new page
-      }
-   }
-
-   private var chevronIcon: String {
-      direction == .left ? "chevron.left" : "chevron.right"
-   }
-
-   private var alignment: Alignment {
-      direction == .left ? .leading : .trailing
-   }
-
-   private var padding: EdgeInsets {
-      direction == .left
-      ? EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 0)
-      : EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 20)
-   }
-
-   private var shouldShowChevron: Bool {
-      isHovered && draggedItem != nil && canNavigate
-   }
+   @State private var isTargeted = false
+   @State private var timer: Task<Void, Never>?
 
    var body: some View {
       Rectangle()
-         .fill(shouldShowChevron ? Color.accentColor.opacity(0.2 * transparency) : Color.clear)
+         .fill(isTargeted && isEnabled ? Color.accentColor.opacity(0.2 * transparency) : Color.clear)
          .frame(width: LaunchpadConstants.dropZoneWidth)
-         .overlay(alignment: alignment) {
-            if shouldShowChevron {
-               VStack {
-                  Spacer()
-                  Image(systemName: chevronIcon)
-                     .font(.system(size: 20, weight: .medium))
-                     .foregroundColor(.accentColor)
-                     .opacity(0.8 * transparency)
-                  Spacer()
-               }
-               .padding(padding)
+         .overlay {
+            if isTargeted && isEnabled {
+               Image(systemName: isLeading ? "chevron.left" : "chevron.right")
+                  .font(.system(size: 20, weight: .medium))
+                  .foregroundColor(.accentColor)
             }
          }
-         .onDrop(of: [.text], isTargeted: $isHovered) { _ in false }
-         .onChange(of: isHovered) { handleHoverChange($1) }
-         .onDisappear {
-            cancelTimer()
+         .onDrop(of: GridDrop.types, isTargeted: $isTargeted) { _ in
+            LauncherState.shared.endDrag()
+            return false
          }
-   }
-
-   private func handleHoverChange(_ isHovering: Bool) {
-      if isHovering && draggedItem != nil && canNavigate {
-         startTimer()
-      } else {
-         cancelTimer()
-      }
-   }
-
-   private func startTimer() {
-      hoverTimer = Timer.scheduledTimer(withTimeInterval: LaunchpadConstants.hoverDelay, repeats: false) { _ in
-         DispatchQueue.main.async {
-            onNavigate()
+         .onChange(of: isTargeted) { _, targeted in
+            timer?.cancel()
+            guard targeted, isEnabled else { return }
+            timer = Task { @MainActor in
+               // Keeps turning pages while the pointer stays at the edge
+               while !Task.isCancelled {
+                  try? await Task.sleep(for: .seconds(LaunchpadConstants.hoverDelay))
+                  if Task.isCancelled { return }
+                  onNavigate()
+               }
+            }
          }
-      }
-   }
-
-   private func cancelTimer() {
-      hoverTimer?.invalidate()
-      hoverTimer = nil
+         .onDisappear { timer?.cancel() }
    }
 }

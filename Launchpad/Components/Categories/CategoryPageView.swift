@@ -3,39 +3,40 @@ import SwiftUI
 struct CategoryPageView: View {
    let allApps: [AppInfo]
    let settings: LaunchpadSettings
-   let onItemTap: (AppGridItem) -> Void
-   
+   var isScrollable = true
+
    @ObservedObject private var categoryManager = CategoryManager.shared
-   
+   @State private var width: CGFloat = 0
+
+   private let spacing: CGFloat = 28
+
    var body: some View {
       if categoryManager.categories.isEmpty {
          EmptyCategoriesView()
+            .contentShape(Rectangle())
+            .background(EmptyArea(page: nil))
+      } else if isScrollable {
+         ScrollView(.vertical, showsIndicators: false) { boxes }
+            .scrollBounceBehavior(.basedOnSize)
+            .background(EmptyArea(page: nil))
       } else {
-         GeometryReader { geo in
-            let layout = LayoutMetrics(size: geo.size, columns: settings.columns, rows: settings.rows, iconSize: settings.iconSize)
-            ScrollView(.vertical, showsIndicators: false) {
-               VStack(spacing: 24) {
-                  LazyVGrid(
-                     columns: GridLayoutUtility.createFlexibleGridColumns(count: Int(geo.size.width) / LaunchpadConstants.categoryBoxSize, spacing: 36),
-                     spacing: 36
-                  ) {
-                     ForEach(categoryManager.categories) { category in
-                        CategoryBoxView(
-                           category: category,
-                           allApps: allApps,
-                           settings: settings,
-                           layout: layout,
-                           onItemTap: onItemTap
-                        )
-                     }
-                  }
-                  .padding(.horizontal, layout.hPadding)
-                  .padding(.vertical, layout.vPadding)
-               }
-               .scrollBounceBehavior(.basedOnSize)
-               .padding(.horizontal, 72)
+         boxes
+      }
+   }
+
+   private var boxes: some View {
+      let columns = max(1, Int(width) / LaunchpadConstants.categoryBoxSize)
+      let boxWidth = max((width - spacing * CGFloat(columns - 1)) / CGFloat(columns), 1)
+      return LazyVGrid(columns: GridLayoutUtility.createGridColumns(count: columns, cellWidth: boxWidth, spacing: spacing), spacing: spacing) {
+         if width > 0 {
+            ForEach(categoryManager.categories) { category in
+               CategoryBoxView(category: category, allApps: allApps, settings: settings, width: boxWidth)
             }
          }
       }
+      .frame(maxWidth: .infinity)
+      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+      .padding(.horizontal, 48)
+      .padding(.vertical, 24)
    }
 }

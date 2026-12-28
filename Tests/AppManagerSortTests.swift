@@ -154,7 +154,7 @@ final class AppManagerSortTests: BaseTestCase {
          return nil
       }
       
-      XCTAssertEqual(allNames, allNames.sorted(), "Apps should remain sorted across multiple pages")
+      XCTAssertEqual(allNames, (0..<50).map { "Test App \($0)" }, "Apps should remain sorted like in Finder across multiple pages")
    }
    
    func testSortTriggersLayoutRecalculation() {

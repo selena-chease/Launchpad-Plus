@@ -18,9 +18,7 @@ enum KeyCodeConstants {
    
    /// Enter/Return key - used to confirm actions
    static let enter: UInt16 = 36
-   
-   /// Comma key - used with CMD for settings (CMD+,)
-   static let comma: UInt16 = 43
+   static let keypadEnter: UInt16 = 76
    
    /// R key - used with CMD for refresh (CMD+R)
    static let r: UInt16 = 15

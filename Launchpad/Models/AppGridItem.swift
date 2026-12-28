@@ -82,7 +82,14 @@ enum AppGridItem: Identifiable, Equatable {
       }
    }
 
-   static func == (lhs: AppGridItem, rhs: AppGridItem) -> Bool {
-      lhs.id == rhs.id
+   var slot: Int? {
+      switch self {
+      case .app(let app):
+         return app.slot
+      case .folder(let folder):
+         return folder.slot
+      case .category:
+         return nil
+      }
    }
 }

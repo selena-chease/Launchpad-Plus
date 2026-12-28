@@ -4,62 +4,47 @@ import SwiftUI
 struct FolderIconView: View {
    let folder: Folder
    let layout: LayoutMetrics
-   let scale: CGFloat
+   var scale: CGFloat = 1
    let transparency: Double
-   let labelColor: Color
+   var showLabel = true
+   var labelColor = Color(nsColor: .labelColor)
 
    @Environment(\.colorScheme) private var theme
 
-   init(folder: Folder, layout: LayoutMetrics, scale: CGFloat, transparency: Double, labelColor: Color = Color(nsColor: .labelColor)) {
-      self.folder = folder
-      self.layout = layout
-      self.scale = scale
-      self.transparency = transparency
-      self.labelColor = labelColor
-   }
+   private var name: String { folder.name.isEmpty ? L10n.untitledFolder : folder.name }
 
    var body: some View {
-      VStack(spacing: 8) {
-         ZStack {
-            RoundedRectangle(cornerRadius: layout.iconSize * LaunchpadConstants.folderPreviewIconSize)
-               .fill(theme == .dark ? .black.opacity(LaunchpadConstants.overlayOpacity * transparency) : .white.opacity(LaunchpadConstants.overlayOpacity * transparency))
-               .background(RoundedRectangle(cornerRadius: layout.iconSize * LaunchpadConstants.folderPreviewIconSize).fill(.ultraThinMaterial))
-               .frame(width: layout.iconSize * LaunchpadConstants.folderSizeMultiplier, height: layout.iconSize * LaunchpadConstants.folderSizeMultiplier)
+      VStack(spacing: LayoutMetrics.labelSpacing) {
+         let side = layout.iconSize * LaunchpadConstants.folderSizeMultiplier
+         let shape = RoundedRectangle(cornerRadius: side * 0.24, style: .continuous)
+         let icon = side * 0.25, gap = side * 0.05
 
-            LazyVGrid(columns: GridLayoutUtility.createFlexibleGridColumns(count: 3, spacing: LaunchpadConstants.folderPreviewSpace),spacing: LaunchpadConstants.folderPreviewSpace) {
-               ForEach(folder.previewApps) { app in
-                  Image(nsImage: app.icon)
-                     .interpolation(.high)
-                     .antialiased(true)
-                     .resizable()
-                     .aspectRatio(contentMode: .fit)
-                     .frame(width: layout.iconSize * LaunchpadConstants.folderPreviewIconSize, height: layout.iconSize * LaunchpadConstants.folderPreviewIconSize)
+         // A plain fill: a live blur for every folder made page turns stutter
+         shape
+            .fill((theme == .dark ? Color.white.opacity(0.16) : Color.white.opacity(0.4)).opacity(min(transparency, 1)))
+            .overlay(shape.strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+            .overlay(alignment: .topLeading) {
+               VStack(alignment: .leading, spacing: gap) {
+                  ForEach(0..<3, id: \.self) { row in
+                     HStack(spacing: gap) {
+                        ForEach(folder.previewApps.dropFirst(row * 3).prefix(3)) { app in
+                           Image(nsImage: app.icon).resizable().interpolation(.high).frame(width: icon, height: icon)
+                        }
+                     }
+                  }
                }
-
-               ForEach(folder.previewApps.count..<9, id: \.self) { _ in
-                  RoundedRectangle(cornerRadius: 4)
-                     .fill(Color.clear)
-                     .frame(width: layout.iconSize * LaunchpadConstants.folderPreviewIconSize, height: layout.iconSize * LaunchpadConstants.folderPreviewIconSize)
-               }
+               .padding((side - icon * 3 - gap * 2) / 2)
             }
-            .frame(width: layout.iconSize * 0.6, height: layout.iconSize * 0.6)
-         }
-         .frame(width: layout.iconSize, height: layout.iconSize)
-         .clipShape(RoundedRectangle(cornerRadius: 16))
-         .shadow(
-            color: theme == .dark ? .black.opacity(0.6 * transparency) : .black.opacity(0.3 * transparency),
-            radius: 6, x: 0, y: 6
-         )
-         .shadow(
-            color: theme == .dark ? .black.opacity(0.3 * transparency) : .black.opacity(0.1 * transparency),
-            radius: 4, x: 0, y: 2
-         )
-         Text(folder.name)
-            .font(.system(size: layout.fontSize))
-            .foregroundColor(labelColor)
-            .lineLimit(1)
-            .frame(width: layout.cellWidth)
+            .frame(width: side, height: side)
+            .frame(width: layout.iconSize, height: layout.iconSize)
+            .scaleEffect(scale)
+
+         if showLabel { ItemLabel(name: name, layout: layout, color: labelColor) }
       }
-      .scaleEffect(scale)
+      .contentShape(Rectangle())
+      .help(showLabel ? "" : name)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(name)
+      .accessibilityAddTraits(.isButton)
    }
 }

@@ -84,7 +84,7 @@ final class DatabaseImportManager {
                if item.type == 4, let app = apps[item.rowId] {
                   print("[Importer] App: \(app.bundleId) -> page=\(pageIndex)")
                   if let baseApp = appsById[app.bundleId] {
-                     results.append(.app(AppInfo(name: baseApp.name, icon: baseApp.icon, path: baseApp.path, bundleId: baseApp.bundleId, lastOpenedDate: baseApp.lastOpenedDate, installDate: baseApp.installDate, page: pageIndex - 1)))
+                     results.append(.app(baseApp.onPage(pageIndex - 1)))
                   }
                }
                // If it's a folder (type 3), process apps inside it
@@ -113,11 +113,12 @@ final class DatabaseImportManager {
                         if let app = apps[folderApp.rowId] {
                            print("[Importer]   - \(app.bundleId)")
                            if let baseApp = appsById[app.bundleId] {
-                              folderItems.append(AppInfo(name: baseApp.name, icon: baseApp.icon, path: baseApp.path, bundleId: baseApp.bundleId, lastOpenedDate: baseApp.lastOpenedDate, installDate: baseApp.installDate, page: pageIndex - 1))
+                              folderItems.append(baseApp.onPage(pageIndex - 1))
                            }
                         }
                      }
                   }
+                  guard !folderItems.isEmpty else { continue }
                   results.append(.folder(Folder(name: folderName, page: pageIndex - 1, apps: folderItems)))
                }
             }

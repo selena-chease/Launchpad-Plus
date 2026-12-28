@@ -1,9 +1,9 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct ActionsSettings: View {
    private let settingsManager = SettingsManager.shared
    private let appManager = AppManager.shared
-   private let categoryManager = CategoryManager.shared
 
    @State private var showingClearConfirmation = false
    @State private var showingImportAlert = false
@@ -45,6 +45,13 @@ struct ActionsSettings: View {
                .cornerRadius(8)
             }
             .buttonStyle(.plain)
+
+            Menu {
+               ReorganizeButtons()
+            } label: {
+               Label(L10n.reorganize, systemImage: "wand.and.stars")
+            }
+            .fixedSize()
 
             Button(action: importFromOldLaunchpad) {
                HStack {
@@ -131,18 +138,35 @@ struct ActionsSettings: View {
    }
 
    private func exportLayout() {
-      _ = categoryManager.exportCategories()
-      let result = appManager.exportLayout()
-      alertTitle = result.success ? L10n.exportSuccess : L10n.exportFailed;
-      alertMessage = result.message
+      let panel = NSSavePanel()
+      panel.allowedContentTypes = [.json]
+      panel.nameFieldStringValue = "LaunchpadPlus \(Date().formatted(.iso8601.year().month().day()))"
+      guard panel.runModal() == .OK, let url = panel.url else { return }
+      do {
+         try appManager.exportBackup(to: url)
+         alertTitle = L10n.exportSuccess
+         alertMessage = url.path
+      } catch {
+         alertTitle = L10n.exportFailed
+         alertMessage = error.localizedDescription
+      }
       showingExportAlert = true
    }
 
    private func importLayout() {
-      _ = categoryManager.exportCategories()
-      let result = appManager.importLayout(appsPerPage: settingsManager.settings.appsPerPage)
-      alertTitle = result.success ? L10n.importSuccess : L10n.importFailed
-      alertMessage = result.message
+      let panel = NSOpenPanel()
+      panel.allowedContentTypes = [.json]
+      panel.allowsMultipleSelection = false
+      panel.directoryURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+      guard panel.runModal() == .OK, let url = panel.url else { return }
+      do {
+         try appManager.importBackup(from: url, appsPerPage: settingsManager.settings.appsPerPage)
+         alertTitle = L10n.importSuccess
+         alertMessage = url.path
+      } catch {
+         alertTitle = L10n.importFailed
+         alertMessage = error.localizedDescription
+      }
       showingImportAlert = true
    }
 

@@ -2,19 +2,25 @@ import SwiftUI
 import AppKit
 
 struct BackgroundView: View {
-   @EnvironmentObject private var settingsManager: SettingsManager
+   let settings: LaunchpadSettings
+   /// Changes when the launcher opens, to pick up a new wallpaper
+   let openings: Int
 
    var body: some View {
       Group {
-         switch settingsManager.settings.backgroundType {
+         switch settings.backgroundType {
          case .default:
             WindowBackground()
          case .wallpaper:
-            WallpaperBackground(blur: settingsManager.settings.backgroundBlur)
+            PictureBackground(url: wallpaper, blur: settings.backgroundBlur)
          case .custom:
-            ImageBackground(path: settingsManager.settings.customBackgroundPath, blur: settingsManager.settings.backgroundBlur)
+            PictureBackground(url: settings.customBackgroundPath.isEmpty ? nil : URL(fileURLWithPath: settings.customBackgroundPath), blur: settings.backgroundBlur)
          }
       }
       .ignoresSafeArea()
+   }
+
+   private var wallpaper: URL? {
+      (settings.launchScreen.screen ?? NSScreen.main).flatMap { NSWorkspace.shared.desktopImageURL(for: $0) }
    }
 }

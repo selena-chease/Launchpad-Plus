@@ -14,7 +14,7 @@ final class SettingsManager: ObservableObject {
    }
 
    func saveSettings(newSettings: LaunchpadSettings) {
-      settings = newSettings
+      settings = newSettings.clamped()
 
       guard let data = try? JSONEncoder().encode(settings) else { return }
       print("Save settings.")
@@ -29,7 +29,7 @@ final class SettingsManager: ObservableObject {
       }
 
       do {
-         settings = try JSONDecoder().decode(LaunchpadSettings.self, from: data)
+         settings = try LaunchpadSettings.decode(from: data)
          print("Loaded settings.")
       } catch {
          print("Failed to load settings: \(error)")

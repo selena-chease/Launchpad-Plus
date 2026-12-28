@@ -1,15 +1,47 @@
 import SwiftUI
 
+enum SettingsTab: CaseIterable {
+   case layout, features, launching, background, actions, hiddenApps, categories, locations, activation
+
+   var icon: String {
+      switch self {
+      case .layout: return "square.grid.3x3"
+      case .features: return "sparkles"
+      case .launching: return "cursorarrow.motionlines"
+      case .background: return "photo"
+      case .actions: return "bolt"
+      case .hiddenApps: return "eye.slash"
+      case .categories: return "tag.fill"
+      case .locations: return "folder"
+      case .activation: return "key.fill"
+      }
+   }
+
+   var title: String {
+      switch self {
+      case .layout: return L10n.layout
+      case .features: return L10n.features
+      case .launching: return L10n.launching
+      case .background: return L10n.background
+      case .actions: return L10n.actions
+      case .hiddenApps: return L10n.hiddenApps
+      case .categories: return L10n.categories
+      case .locations: return L10n.locations
+      case .activation: return L10n.activation
+      }
+   }
+}
+
 struct SettingsView: View {
    private let settingsManager = SettingsManager.shared
    private let appManager = AppManager.shared
    let onDismiss: () -> Void
 
-   @State private var selectedTab: Int
+   @State private var selectedTab: SettingsTab
    @State private var settings: LaunchpadSettings = SettingsManager.shared.settings
 
-   init(onDismiss: @escaping () -> Void, initialTab: Int = 0) {
-      self.onDismiss = onDismiss;
+   init(onDismiss: @escaping () -> Void, initialTab: SettingsTab = .layout) {
+      self.onDismiss = onDismiss
       _selectedTab = State(initialValue: initialTab)
    }
 
@@ -35,61 +67,15 @@ struct SettingsView: View {
             HStack(spacing: 0) {
                // Sidebar with vertical tabs
                VStack(alignment: .leading, spacing: 4) {
-                  SidebarTabButton(
-                     icon: "grid",
-                     label: L10n.layout,
-                     isSelected: selectedTab == 0,
-                     action: { selectedTab = 0 },
-                     isDisabled: !settings.isActivated
-                  )
-                  SidebarTabButton(
-                     icon: "sparkles",
-                     label: L10n.features,
-                     isSelected: selectedTab == 1,
-                     action: { selectedTab = 1 },
-                     isDisabled: !settings.isActivated
-                  )
-                  SidebarTabButton(
-                     icon: "photo",
-                     label: L10n.background,
-                     isSelected: selectedTab == 2,
-                     action: { selectedTab = 2 },
-                     isDisabled: !settings.isActivated
-                  )
-                  SidebarTabButton(
-                     icon: "bolt",
-                     label: L10n.actions,
-                     isSelected: selectedTab == 3,
-                     action: { selectedTab = 3 },
-                     isDisabled: !settings.isActivated
-                  )
-                  SidebarTabButton(
-                     icon: "eye.slash",
-                     label: L10n.hiddenApps,
-                     isSelected: selectedTab == 4,
-                     action: { selectedTab = 4 },
-                     isDisabled: !settings.isActivated
-                  )
-                  SidebarTabButton(
-                     icon: "tag.fill",
-                     label: L10n.categories,
-                     isSelected: selectedTab == 5,
-                     action: { selectedTab = 5 },
-                     isDisabled: !settings.isActivated
-                  )
-                  SidebarTabButton(
-                     icon: "folder",
-                     label: L10n.locations,
-                     isSelected: selectedTab == 6,
-                     action: { selectedTab = 6 },
-                     isDisabled: !settings.isActivated
-                  )
-                  SidebarTabButton(
-                     icon: "key.fill",
-                     label: L10n.activation,
-                     isSelected: selectedTab == 7,
-                     action: { selectedTab = 7 }
-                  )
+                  ForEach(SettingsTab.allCases, id: \.self) { tab in
+                     SidebarTabButton(
+                        icon: tab.icon,
+                        label: tab.title,
+                        isSelected: selectedTab == tab,
+                        action: { selectedTab = tab },
+                        isDisabled: tab != .activation && !settings.isActivated
+                     )
+                  }
                   Spacer()
                }
                .frame(width: 200)
@@ -100,27 +86,25 @@ struct SettingsView: View {
 
                // Content area
                VStack {
-                  Group {
-                     if selectedTab == 0 {
-                        LayoutSettings(settings: $settings)
-                     } else if selectedTab == 1 {
-                        FeaturesSettings(settings: $settings)
-                     } else if selectedTab == 2 {
-                        BackgroundSettings(settings: $settings)
-                     } else if selectedTab == 3 {
-                        ActionsSettings()
-                     } else if selectedTab == 4 {
-                        HiddenAppsSettings()
-                     } else if selectedTab == 5 {
-                        CategorySettings()
-                     } else if selectedTab == 6 {
-                        LocationsSettings(settings: $settings)
-                     } else {
-                        ActivationSettings(settings: $settings)
+                  ScrollView(.vertical) {
+                     Group {
+                        switch selectedTab {
+                        case .layout: LayoutSettings(settings: $settings)
+                        case .features: FeaturesSettings(settings: $settings)
+                        case .launching: LaunchSettings(settings: $settings)
+                        case .background: BackgroundSettings(settings: $settings)
+                        case .actions: ActionsSettings()
+                        case .hiddenApps: HiddenAppsSettings()
+                        case .categories: CategorySettings()
+                        case .locations: LocationsSettings(settings: $settings)
+                        case .activation: ActivationSettings(settings: $settings)
+                        }
                      }
+                     .frame(maxWidth: .infinity, alignment: .topLeading)
+                     .padding(.trailing, 12)
+                     .padding(.bottom, 12)
                   }
-
-                  Spacer()
+                  .scrollBounceBehavior(.basedOnSize)
 
                   HStack(spacing: 16) {
                      Button(L10n.resetToDefaults, action: reset).buttonStyle(.bordered)
@@ -132,7 +116,7 @@ struct SettingsView: View {
             }
          }
          .padding(24)
-         .frame(width: 740, height: 480)
+         .frame(maxWidth: 780, maxHeight: 560)
          .background(
             RoundedRectangle(cornerRadius: 16)
                .fill(.regularMaterial)
@@ -155,23 +139,29 @@ struct SettingsView: View {
    }
 
    private func updateSettings() {
-      let oldAppsPerPage = settingsManager.settings.appsPerPage
-      let newAppsPerPage = settings.appsPerPage
-      let oldLocations = settingsManager.settings.customAppLocations
-      let newLocations = settings.customAppLocations
-
+      let old = settingsManager.settings
+      // Changed outside of this window while it was open
+      settings.sortOrder = old.sortOrder
       settingsManager.saveSettings(newSettings: settings)
+      settings = settingsManager.settings
 
-      NSMenu.setMenuBarVisible(settings.showDock)
-
-      // Recalculate pages if the number of apps per page changed
-      if oldAppsPerPage != newAppsPerPage {
-         appManager.recalculatePages(appsPerPage: newAppsPerPage)
+      if settings.startAtLogin != old.startAtLogin {
+         let succeeded = settings.startAtLogin ? LoginItemManager.shared.enableLoginItem() : LoginItemManager.shared.disableLoginItem()
+         if !succeeded && settings.startAtLogin {
+            settings.startAtLogin = false
+            settingsManager.saveSettings(newSettings: settings)
+            LauncherState.shared.errorMessage = L10n.loginItemFailed
+         }
       }
 
-      // Reload apps if custom locations changed
-      if oldLocations != newLocations {
+      let needsIcons = IconCacheManager.shared.setIconSize(settings.iconSize)
+      if needsIcons || old.customAppLocations != settings.customAppLocations {
          appManager.loadAppGridItems(appsPerPage: settings.appsPerPage)
+      } else if old.appsPerPage != settings.appsPerPage {
+         appManager.recalculatePages(appsPerPage: settings.appsPerPage)
+         appManager.saveAppGridItems()
       }
+      LauncherState.shared.currentPage = min(LauncherState.shared.currentPage, appManager.pages.count)
+      AppDelegate.applySettings()
    }
 }

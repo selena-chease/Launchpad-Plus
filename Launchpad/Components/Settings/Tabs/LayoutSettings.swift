@@ -3,6 +3,9 @@ import SwiftUI
 struct LayoutSettings: View {
    @Binding var settings: LaunchpadSettings
 
+   private var display: String { LauncherState.shared.displayName }
+   private var hasOwnMargin: Bool { settings.displayMargins[display] != nil }
+
    var body: some View {
       VStack(alignment: .leading, spacing: 20) {
          VStack(alignment: .leading, spacing: 12) {
@@ -10,11 +13,23 @@ struct LayoutSettings: View {
                .font(.headline)
                .foregroundColor(.primary)
 
+            SettingsPicker(title: L10n.layoutMode, selection: $settings.layoutMode) {
+               switch $0 {
+               case .paged: return L10n.layoutPaged
+               case .scroll: return L10n.layoutScroll
+               }
+            }
+            if settings.layoutMode == .paged {
+               SettingsToggle(title: L10n.freeLayout, isOn: $settings.freeLayout)
+            }
+            SettingsToggle(title: L10n.windowMode, isOn: $settings.windowMode)
+            SettingsToggle(title: L10n.showLabels, isOn: $settings.showLabels)
+
             HStack(spacing: 24) {
-               SettingsNumberField(title: L10n.columns, value: $settings.columns, range: 2...20)
-               SettingsNumberField(title: L10n.rows, value: $settings.rows, range: 2...15)
-               SettingsNumberField(title: L10n.folderColumns, value: $settings.folderColumns, range: 2...8)
-               SettingsNumberField(title: L10n.folderRows, value: $settings.folderRows, range: 1...6)
+               SettingsNumberField(title: L10n.columns, value: $settings.columns, range: LaunchpadSettings.columnRange)
+               SettingsNumberField(title: L10n.rows, value: $settings.rows, range: LaunchpadSettings.rowRange)
+               SettingsNumberField(title: L10n.folderColumns, value: $settings.folderColumns, range: LaunchpadSettings.folderColumnRange)
+               SettingsNumberField(title: L10n.folderRows, value: $settings.folderRows, range: LaunchpadSettings.folderRowRange)
             }
             HStack(spacing: 24) {
                SettingsNumberField(title: L10n.categoryColumns, value: $settings.categoryColumns, range: 2...4)
@@ -32,13 +47,20 @@ struct LayoutSettings: View {
             )
 
             SettingsSlider(
-               title: L10n.margin,
-               value: $settings.margin,
+               title: hasOwnMargin ? "\(L10n.margin) – \(display)" : L10n.margin,
+               value: Binding(
+                  get: { settings.margin(for: display) },
+                  set: { if hasOwnMargin { settings.displayMargins[display] = $0 } else { settings.margin = $0 } }
+               ),
                range: 0...300,
                step: 10,
                minLabel: "0",
                maxLabel: "300"
             )
+            SettingsToggle(title: L10n.separateMargin, isOn: Binding(
+               get: { hasOwnMargin },
+               set: { settings.displayMargins[display] = $0 ? settings.margin : nil }
+            ))
 
             SettingsSlider(
                title: L10n.transparency,
