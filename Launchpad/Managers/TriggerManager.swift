@@ -1,7 +1,23 @@
 import AppKit
 import Carbon.HIToolbox
 
-/// Opens the launcher with a global shortcut, a hot corner, the F4 key or a trackpad pinch
+/// Recognizes when the pointer is pushed into the hot corner
+struct CornerDetector {
+   private var isInside = false
+
+   /// Returns true once per visit. The pointer has to move clearly away before the corner works again,
+   /// so that a trembling hand doesn't close the launcher it just opened.
+   mutating func update(_ point: CGPoint, corner: HotCorner, screens: [CGRect]) -> Bool {
+      if isInside {
+         isInside = screens.contains { corner.contains(point, in: $0, tolerance: 40) }
+         return false
+      }
+      isInside = screens.contains { corner.contains(point, in: $0) }
+      return isInside
+   }
+}
+
+/// Opens and closes the launcher with a global shortcut, a hot corner, the F4 key or a trackpad pinch
 @MainActor
 final class TriggerManager {
    static let shared = TriggerManager()
@@ -12,7 +28,10 @@ final class TriggerManager {
    private var rejectedHotKey: HotKey?
    private var cornerMonitors: [Any] = []
    private var cornerSettings: (HotCorner, CornerModifier) = (.none, .none)
-   private var isInCorner = false
+   private var cornerDetector = CornerDetector()
+   private var cornerTimer: Timer?
+   /// Replaceable for tests
+   var pointerLocation: () -> CGPoint = { NSEvent.mouseLocation }
    private var eventTap: CFMachPort?
    private var eventTapSource: CFRunLoopSource?
 
@@ -78,14 +97,40 @@ final class TriggerManager {
             }
          ].compactMap { $0 }
       }
+      watchCornerWhileOpen()
+   }
+
+   /// macOS doesn't reliably report mouse movement over the app's own windows and the menu bar,
+   /// so the pointer is checked regularly as long as the launcher is open
+   func watchCornerWhileOpen() {
+      guard cornerTimer == nil, cornerSettings.0 != .none else { return }
+      let timer = Timer(timeInterval: 0.1, repeats: true) { _ in
+         MainActor.assumeIsolated { TriggerManager.shared.checkCorner() }
+      }
+      timer.tolerance = 0.03
+      RunLoop.main.add(timer, forMode: .common)
+      cornerTimer = timer
+   }
+
+   private func checkCorner() {
+      let launcher = LauncherWindowController.shared
+      guard cornerSettings.0 != .none, launcher.isVisible else {
+         // The app still counts as hidden for a moment after opening
+         if cornerSettings.0 != .none, Date().timeIntervalSince(launcher.shownAt) < 1 { return }
+         cornerTimer?.invalidate()
+         cornerTimer = nil
+         return
+      }
+      mouseMoved(flags: NSEvent.modifierFlags)
    }
 
    private func mouseMoved(flags: NSEvent.ModifierFlags) {
-      let location = NSEvent.mouseLocation
-      let inCorner = NSScreen.screens.contains { cornerSettings.0.contains(location, in: $0.frame) }
-      defer { isInCorner = inCorner }
-      guard inCorner, !isInCorner, cornerSettings.1.matches(flags), !LauncherWindowController.shared.isVisible else { return }
-      LauncherWindowController.shared.show()
+      let entered = cornerDetector.update(pointerLocation(), corner: cornerSettings.0, screens: NSScreen.screens.map(\.frame))
+      guard entered, cornerSettings.1.matches(flags) else { return }
+      let launcher = LauncherWindowController.shared
+      // Something is being dragged inside the launcher
+      if launcher.isInFront && NSEvent.pressedMouseButtons != 0 { return }
+      launcher.toggle()
    }
 
    // MARK: - F4 key

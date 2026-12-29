@@ -179,11 +179,28 @@ final class LauncherFeatureTests: BaseTestCase {
          (0..<count).map { CGPoint(x: 0.5 + radius * cos(Double($0)), y: 0.5 + radius * sin(Double($0))) }
       }
       var detector = PinchDetector()
-      XCTAssertEqual([0.3, 0.25, 0.2, 0.12, 0.1, 0.08].filter { detector.update(fingers($0)) }.count, 1)
-      XCTAssertFalse(detector.update([]))
-      XCTAssertEqual([0.3, 0.1].filter { detector.update(fingers($0)) }.count, 1)
+      XCTAssertEqual([0.3, 0.25, 0.2, 0.12, 0.1, 0.08, 0.2, 0.3].compactMap { detector.update(fingers($0)) }, [.pinch])
+      XCTAssertNil(detector.update([]))
+      XCTAssertEqual([0.3, 0.1].compactMap { detector.update(fingers($0)) }, [.pinch])
+      XCTAssertNil(detector.update([]))
+      XCTAssertEqual([0.1, 0.13, 0.17, 0.25, 0.1].compactMap { detector.update(fingers($0)) }, [.spread])
       var twoFingers = PinchDetector()
-      XCTAssertFalse([0.3, 0.1].contains { twoFingers.update(fingers($0, 2)) })
+      XCTAssertEqual([0.3, 0.1, 0.3].compactMap { twoFingers.update(fingers($0, 2)) }, [])
+      var landing = PinchDetector()
+      XCTAssertNil(landing.update(fingers(0.12, 4)))
+      XCTAssertNil(landing.update(fingers(0.2, 5)), "a fifth finger touching down is not a spread")
+   }
+
+   func testHotCornerFiresOncePerVisit() {
+      let screens = [CGRect(x: 0, y: 0, width: 1000, height: 800)]
+      var detector = CornerDetector()
+      func move(_ x: CGFloat, _ y: CGFloat) -> Bool { detector.update(CGPoint(x: x, y: y), corner: .topLeft, screens: screens) }
+      XCTAssertFalse(move(500, 400))
+      XCTAssertTrue(move(0, 800))
+      XCTAssertFalse(move(10, 790), "trembling")
+      XCTAssertFalse(move(0, 800))
+      XCTAssertFalse(move(100, 700))
+      XCTAssertTrue(move(0, 800), "second visit")
    }
 
    func testDockEntryIsOnlyAddedOnce() throws {

@@ -1,26 +1,44 @@
 import AppKit
 import os
 
-/// Recognizes when the fingers on the trackpad move together
+enum TrackpadGesture {
+   case pinch, spread
+}
+
+/// Recognizes when the fingers on the trackpad move together or apart
 struct PinchDetector {
-   private var startSpread: Double?
+   private var widest = 0.0
+   private var narrowest = Double.infinity
+   private var fingerCount = 0
    private var fired = false
 
-   /// Takes the normalized finger positions of one frame; returns true once per completed pinch
-   mutating func update(_ points: [CGPoint]) -> Bool {
+   /// Takes the normalized finger positions of one frame; returns a gesture once, until all fingers are lifted
+   mutating func update(_ points: [CGPoint]) -> TrackpadGesture? {
       guard points.count >= 4 else {
          if points.isEmpty { fired = false }
-         startSpread = nil
-         return false
+         widest = 0
+         narrowest = .infinity
+         fingerCount = 0
+         return nil
       }
       let count = Double(points.count)
       let center = CGPoint(x: points.map(\.x).reduce(0, +) / count, y: points.map(\.y).reduce(0, +) / count)
       let spread = points.map { hypot($0.x - center.x, $0.y - center.y) }.reduce(0, +) / count
-      let start = max(startSpread ?? spread, spread)
-      startSpread = start
-      guard !fired, start > 0.12, spread < start * 0.6 else { return false }
-      fired = true
-      return true
+      // Another finger touching down widens the hand without any movement
+      if points.count != fingerCount { narrowest = spread }
+      fingerCount = points.count
+      widest = max(widest, spread)
+      narrowest = min(narrowest, spread)
+      guard !fired else { return nil }
+      if widest > 0.12, spread < widest * 0.6 {
+         fired = true
+         return .pinch
+      }
+      if spread > 0.14, spread > narrowest * 1.5 {
+         fired = true
+         return .spread
+      }
+      return nil
    }
 }
 
@@ -106,10 +124,8 @@ final class PinchGestureMonitor {
          }
       }
       let positions = points
-      if detector.withLock({ $0.update(positions) }) {
-         DispatchQueue.main.async {
-            if !LauncherWindowController.shared.isVisible { LauncherWindowController.shared.show() }
-         }
+      if let gesture = detector.withLock({ $0.update(positions) }) {
+         DispatchQueue.main.async { LauncherWindowController.shared.handle(gesture) }
       }
       return 0
    }

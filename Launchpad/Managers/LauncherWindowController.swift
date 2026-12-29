@@ -19,6 +19,9 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
 
    var isVisible: Bool { window?.isVisible == true && !NSApp.isHidden }
 
+   /// A full screen launcher covers everything even if macOS didn't make it the active app
+   var isInFront: Bool { isVisible && (NSApp.isActive || !settings.windowMode) }
+
    func setup() {
       guard window == nil else { return }
       let window = LauncherWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 700), styleMask: .borderless, backing: .buffered, defer: false)
@@ -49,6 +52,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
       NSApp.activate(ignoringOtherApps: true)
       window.makeKeyAndOrderFront(nil)
       updateMenuBar()
+      TriggerManager.shared.watchCornerWhileOpen()
 
       guard !wasVisible else { return }
       window.alphaValue = 0
@@ -67,7 +71,15 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
    }
 
    func toggle() {
-      if isVisible && NSApp.isActive { hide() } else { show() }
+      if isInFront { hide() } else { show() }
+   }
+
+   /// Pinching opens and closes the launcher, spreading the fingers only closes it
+   func handle(_ gesture: TrackpadGesture) {
+      switch gesture {
+      case .pinch: toggle()
+      case .spread: if isInFront { hide() }
+      }
    }
 
    private func prepare() {
