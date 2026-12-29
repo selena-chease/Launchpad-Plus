@@ -93,7 +93,7 @@ If you like this project and want to support further development:
 - Global keyboard shortcut
 - Hot corner to open and close, optionally with a modifier key
 - F4 key (needs the Accessibility permission)
-- Pinch with four or five fingers to open, pinch again or spread them to close (experimental, uses a private macOS interface)
+- Pinch with four or five fingers to open, spread them to close; the launcher follows your fingers (experimental, uses a private macOS interface)
 - Menu bar icon and Dock menu with recent or all apps
 - Choose the display: with the pointer, the main one, or the one with the Dock
 

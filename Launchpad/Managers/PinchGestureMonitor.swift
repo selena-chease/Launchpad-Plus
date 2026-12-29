@@ -5,40 +5,97 @@ enum TrackpadGesture {
    case pinch, spread
 }
 
-/// Recognizes when the fingers on the trackpad move together or apart
+/// Follows how far the fingers on the trackpad move together or apart
 struct PinchDetector {
-   private var widest = 0.0
-   private var narrowest = Double.infinity
-   private var fingerCount = 0
-   private var fired = false
+   enum Event: Equatable {
+      /// 0 when the movement is recognized, 1 when it is complete; goes back if the fingers do
+      case changed(TrackpadGesture, Double)
+      /// The fingers were lifted, either far or fast enough or not
+      case ended(TrackpadGesture, completed: Bool)
+   }
 
-   /// Takes the normalized finger positions of one frame; returns a gesture once, until all fingers are lifted
-   mutating func update(_ points: [CGPoint]) -> TrackpadGesture? {
-      guard points.count >= 4 else {
-         if points.isEmpty { fired = false }
-         widest = 0
-         narrowest = .infinity
+   /// Size and position of the hand
+   private struct Hand {
+      var size: Double
+      var center: CGPoint
+   }
+
+   private var last: Hand?
+   private var widest = Hand(size: 0, center: .zero)
+   private var narrowest = Hand(size: 0, center: .zero)
+   private var fingerCount = 0
+   private var lastTime = 0.0
+   private var gesture: TrackpadGesture?
+   private var progress = 0.0
+   private var speed = 0.0
+   private var waitsForLift = false
+
+   /// Takes the normalized finger positions of one frame and its time in seconds
+   mutating func update(_ points: [CGPoint], time: Double) -> Event? {
+      if points.count <= 1 { waitsForLift = false }
+      // Fingers leave the trackpad one by one, so a running gesture continues with three
+      guard points.count >= (gesture == nil ? 4 : 3) else {
+         last = nil
          fingerCount = 0
-         return nil
+         guard let ended = gesture else { return nil }
+         gesture = nil
+         waitsForLift = points.count > 1
+         return .ended(ended, completed: progress + speed * 0.15 > 0.5)
       }
+      guard !waitsForLift else { return nil }
+
+      let hand = Self.measure(points)
+      if let last, points.count != fingerCount {
+         // Another finger changes the size of the hand without any movement
+         let factor = hand.size / max(last.size, 0.001)
+         let dx = hand.center.x - last.center.x, dy = hand.center.y - last.center.y
+         for path in [\PinchDetector.widest, \PinchDetector.narrowest] {
+            self[keyPath: path].size *= factor
+            self[keyPath: path].center.x += dx
+            self[keyPath: path].center.y += dy
+         }
+      } else if last == nil {
+         widest = hand
+         narrowest = hand
+      }
+      last = hand
+      fingerCount = points.count
+      defer { lastTime = time }
+
+      if gesture == nil {
+         if hand.size >= widest.size { widest = hand }
+         if hand.size <= narrowest.size { narrowest = hand }
+         if widest.size > 0.1, hand.size < widest.size * 0.9, Self.isDeliberate(from: widest, to: hand) {
+            gesture = .pinch
+         } else if hand.size > 0.1, hand.size > narrowest.size * 1.1, Self.isDeliberate(from: narrowest, to: hand) {
+            gesture = .spread
+         }
+         progress = 0
+         speed = 0
+      }
+      guard let gesture else { return nil }
+
+      let distance = gesture == .pinch
+         ? (0.9 - hand.size / widest.size) / 0.4
+         : (hand.size / max(narrowest.size, 0.001) - 1.1) / 0.5
+      let newProgress = min(max(distance, 0), 1)
+      let elapsed = time - lastTime
+      if elapsed > 0.001 { speed = speed * 0.6 + (newProgress - progress) / elapsed * 0.4 }
+      progress = newProgress
+      return .changed(gesture, progress)
+   }
+
+   /// In a swipe the whole hand moves, but its size barely changes
+   private static func isDeliberate(from start: Hand, to end: Hand) -> Bool {
+      abs(end.size - start.size) > 0.4 * hypot(end.center.x - start.center.x, end.center.y - start.center.y)
+   }
+
+   private static func measure(_ points: [CGPoint]) -> Hand {
+      // Positions go from 0 to 1 in both directions, but trackpads are wider than tall
+      let points = points.map { CGPoint(x: $0.x * 1.6, y: $0.y) }
       let count = Double(points.count)
       let center = CGPoint(x: points.map(\.x).reduce(0, +) / count, y: points.map(\.y).reduce(0, +) / count)
-      let spread = points.map { hypot($0.x - center.x, $0.y - center.y) }.reduce(0, +) / count
-      // Another finger touching down widens the hand without any movement
-      if points.count != fingerCount { narrowest = spread }
-      fingerCount = points.count
-      widest = max(widest, spread)
-      narrowest = min(narrowest, spread)
-      guard !fired else { return nil }
-      if widest > 0.12, spread < widest * 0.6 {
-         fired = true
-         return .pinch
-      }
-      if spread > 0.14, spread > narrowest * 1.5 {
-         fired = true
-         return .spread
-      }
-      return nil
+      return Hand(size: points.map { hypot($0.x - center.x, $0.y - center.y) }.reduce(0, +) / count, center: center)
    }
 }
 
@@ -102,6 +159,8 @@ final class PinchGestureMonitor {
          }
       }
       devices = nil
+      // Nobody will report the end of a gesture that is still running
+      if let event = Self.detector.withLock({ $0.update([], time: 0) }) { LauncherWindowController.shared.handle(event) }
    }
 
    private func forEachDevice(_ action: (UnsafeRawPointer) -> Void) {
@@ -112,7 +171,7 @@ final class PinchGestureMonitor {
    }
 
    /// Layout of one touch: 96 bytes, state at 20 (4 = touching), normalized x and y at 32 and 36
-   private nonisolated static let callback: Callback = { _, touches, count, _, _ in
+   private nonisolated static let callback: Callback = { _, touches, count, time, _ in
       var points: [CGPoint] = []
       if let touches, count > 0, count <= 16 {
          for index in 0..<Int(count) {
@@ -124,8 +183,8 @@ final class PinchGestureMonitor {
          }
       }
       let positions = points
-      if let gesture = detector.withLock({ $0.update(positions) }) {
-         DispatchQueue.main.async { LauncherWindowController.shared.handle(gesture) }
+      if let event = detector.withLock({ $0.update(positions, time: time) }) {
+         DispatchQueue.main.async { LauncherWindowController.shared.handle(event) }
       }
       return 0
    }

@@ -204,7 +204,7 @@
 "use_f4_key" = "Open with the F4 Key";
 "accessibility_needed" = "Needs permission in System Settings → Privacy & Security → Accessibility.";
 "allow_access" = "Allow…";
-"use_pinch_gesture" = "Pinch to Open, Pinch or Spread to Close, with Four or Five Fingers (Experimental)";
+"use_pinch_gesture" = "Pinch to Open and Spread to Close with Four or Five Fingers (Experimental)";
 "launch_screen" = "Open On";
 "screen_mouse" = "Display with the Pointer";
 "screen_main" = "Main Display";

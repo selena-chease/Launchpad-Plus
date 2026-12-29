@@ -174,21 +174,66 @@ final class LauncherFeatureTests: BaseTestCase {
       XCTAssertFalse(HotCorner.none.contains(.zero, in: frame))
    }
 
-   func testPinchFiresOncePerGesture() {
-      func fingers(_ radius: Double, _ count: Int = 5) -> [CGPoint] {
-         (0..<count).map { CGPoint(x: 0.5 + radius * cos(Double($0)), y: 0.5 + radius * sin(Double($0))) }
+   /// Feeds hand sizes to the detector, one every 10 ms
+   private func gesture(_ sizes: [Double], fingers: Int = 5, moving: Double = 0, step: Double = 0.01, lift: Bool = true) -> [PinchDetector.Event] {
+      var detector = PinchDetector()
+      var time = 1.0
+      var events: [PinchDetector.Event] = []
+      for (index, size) in sizes.enumerated() {
+         let x = 0.3 + moving * Double(index)
+         events += [detector.update((0..<fingers).map { CGPoint(x: x + size * cos(Double($0)) / 1.6, y: 0.5 + size * sin(Double($0))) }, time: time)].compactMap { $0 }
+         time += step
+      }
+      if lift { events += [detector.update([], time: time)].compactMap { $0 } }
+      return events
+   }
+
+   private func ramp(_ from: Double, _ to: Double, _ count: Int = 20) -> [Double] {
+      (0...count).map { from + (to - from) * Double($0) / Double(count) }
+   }
+
+   func testPinchFollowsTheFingers() {
+      let events = gesture(ramp(0.3, 0.12))
+      let progress = events.compactMap { if case .changed(.pinch, let value) = $0 { value } else { nil } }
+      XCTAssertEqual(progress, progress.sorted())
+      XCTAssertLessThan(progress.first ?? 1, 0.15, "starts without a jump")
+      XCTAssertEqual(progress.last, 1)
+      XCTAssertEqual(events.last, .ended(.pinch, completed: true))
+      XCTAssertEqual(gesture(ramp(0.12, 0.3)).last, .ended(.spread, completed: true))
+   }
+
+   func testPinchCanBeCancelled() {
+      XCTAssertEqual(gesture(ramp(0.3, 0.16) + ramp(0.16, 0.29)).last, .ended(.pinch, completed: false))
+      XCTAssertEqual(gesture(ramp(0.3, 0.24, 60)).last, .ended(.pinch, completed: false), "short and slow")
+      XCTAssertEqual(gesture(ramp(0.3, 0.22, 6)).last, .ended(.pinch, completed: true), "short but fast")
+   }
+
+   func testOtherMovementsAreNotPinches() {
+      XCTAssertEqual(gesture(ramp(0.3, 0.1), fingers: 3), [])
+      XCTAssertEqual(gesture(ramp(0.25, 0.21), moving: 0.02), [], "swipe")
+   }
+
+   func testLandingAndLiftingFingersDoNotMoveTheLauncher() {
+      func hand(_ size: Double, _ count: Int) -> [CGPoint] {
+         (0..<count).map { CGPoint(x: 0.5 + size * cos(Double($0)) / 1.6, y: 0.5 + size * sin(Double($0))) }
       }
       var detector = PinchDetector()
-      XCTAssertEqual([0.3, 0.25, 0.2, 0.12, 0.1, 0.08, 0.2, 0.3].compactMap { detector.update(fingers($0)) }, [.pinch])
-      XCTAssertNil(detector.update([]))
-      XCTAssertEqual([0.3, 0.1].compactMap { detector.update(fingers($0)) }, [.pinch])
-      XCTAssertNil(detector.update([]))
-      XCTAssertEqual([0.1, 0.13, 0.17, 0.25, 0.1].compactMap { detector.update(fingers($0)) }, [.spread])
-      var twoFingers = PinchDetector()
-      XCTAssertEqual([0.3, 0.1, 0.3].compactMap { twoFingers.update(fingers($0, 2)) }, [])
-      var landing = PinchDetector()
-      XCTAssertNil(landing.update(fingers(0.12, 4)))
-      XCTAssertNil(landing.update(fingers(0.2, 5)), "a fifth finger touching down is not a spread")
+      XCTAssertNil(detector.update(hand(0.2, 4), time: 1))
+      XCTAssertNil(detector.update(hand(0.2, 5), time: 1.01))
+      guard case .changed(.pinch, let before) = detector.update(hand(0.13, 5), time: 1.1),
+            case .changed(.pinch, let after) = detector.update(hand(0.13, 3), time: 1.2) else { return XCTFail("no pinch") }
+      XCTAssertEqual(before, after, accuracy: 0.001)
+      XCTAssertEqual(detector.update(hand(0.13, 2), time: 1.21), .ended(.pinch, completed: true))
+      XCTAssertNil(detector.update(hand(0.13, 4), time: 1.22))
+      XCTAssertNil(detector.update(hand(0.3, 4), time: 1.23), "needs all fingers lifted first")
+   }
+
+   func testSpringReachesTheTargetWithoutOvershooting() {
+      var spring = Spring(value: 0.4, target: 1, velocity: 2)
+      var values: [Double] = []
+      for _ in 0..<60 where !spring.isSettled { spring.step(1 / 60, stiffness: 18); values.append(spring.value) }
+      XCTAssertEqual(values, values.sorted())
+      XCTAssertTrue(spring.isSettled)
    }
 
    func testHotCornerFiresOncePerVisit() {

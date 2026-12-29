@@ -204,7 +204,7 @@
 "use_f4_key" = "Megnyitás az F4 billentyűvel";
 "accessibility_needed" = "Engedély szükséges: Rendszerbeállítások → Adatvédelem és biztonság → Kisegítő lehetőségek.";
 "allow_access" = "Engedélyezés…";
-"use_pinch_gesture" = "Megnyitás összecsippentéssel, bezárás összecsippentéssel vagy széthúzással, négy vagy öt ujjal (kísérleti)";
+"use_pinch_gesture" = "Megnyitás összecsippentéssel, bezárás széthúzással, négy vagy öt ujjal (kísérleti)";
 "launch_screen" = "Megnyitás helye";
 "screen_mouse" = "Kijelző az egérmutatóval";
 "screen_main" = "Fő kijelző";

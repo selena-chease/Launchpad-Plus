@@ -21,6 +21,7 @@ struct LauncherRootView: View {
          }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .modifier(TransitionZoom())
       .background(BackgroundView(settings: settings, openings: state.openings))
       .ignoresSafeArea()
       .modifier(LauncherDialogs(state: state))

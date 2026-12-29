@@ -13,6 +13,11 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
    private(set) var window: NSWindow?
    private(set) var shownAt = Date.distantPast
    private var isWindowed = false
+   /// The closing animation is running
+   private var isClosing = false
+   private var isGestureRunning = false
+   /// The running gesture moves the launcher
+   private var isGestureTracked = false
    private let frameKey = "LaunchpadWindowFrame"
 
    private var settings: LaunchpadSettings { SettingsManager.shared.settings }
@@ -20,7 +25,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
    var isVisible: Bool { window?.isVisible == true && !NSApp.isHidden }
 
    /// A full screen launcher covers everything even if macOS didn't make it the active app
-   var isInFront: Bool { isVisible && (NSApp.isActive || !settings.windowMode) }
+   var isInFront: Bool { isVisible && !isClosing && (NSApp.isActive || !settings.windowMode) }
 
    func setup() {
       guard window == nil else { return }
@@ -46,6 +51,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
       guard let window else { return }
       let wasVisible = isVisible
       shownAt = Date()
+      setClosing(false)
       if !wasVisible { prepare() }
       configure()
       NSApp.unhide(nil)
@@ -54,7 +60,8 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
       updateMenuBar()
       TriggerManager.shared.watchCornerWhileOpen()
 
-      guard !wasVisible else { return }
+      guard !wasVisible else { return LauncherTransition.shared.settle(to: 1) }
+      LauncherTransition.shared.jump(to: 1)
       window.alphaValue = 0
       NSAnimationContext.runAnimationGroup { context in
          context.duration = 0.12
@@ -68,18 +75,66 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
       LauncherState.shared.clearTransientState()
       window.orderOut(nil)
       NSApp.hide(nil) // gives the focus back to the previous app
+      isGestureTracked = false
+      setClosing(false)
+      LauncherTransition.shared.jump(to: 1)
    }
 
    func toggle() {
       if isInFront { hide() } else { show() }
    }
 
-   /// Pinching opens and closes the launcher, spreading the fingers only closes it
-   func handle(_ gesture: TrackpadGesture) {
-      switch gesture {
-      case .pinch: toggle()
-      case .spread: if isInFront { hide() }
+   // MARK: - Trackpad gesture
+
+   /// The launcher follows the fingers: pinching opens it, spreading closes it
+   func handle(_ event: PinchDetector.Event) {
+      switch event {
+      case .changed(let gesture, let progress):
+         if !isGestureRunning {
+            isGestureRunning = true
+            isGestureTracked = gesture == .pinch ? beginOpening() : isInFront
+         }
+         guard isGestureTracked else { return }
+         LauncherTransition.shared.follow(gesture == .pinch ? progress : 1 - progress)
+      case .ended(let gesture, let completed):
+         let wasTracked = isGestureTracked
+         isGestureRunning = false
+         isGestureTracked = false
+         guard wasTracked else { return }
+         if (gesture == .pinch) == completed { show() } else { close() }
       }
+   }
+
+   /// Shows the window without taking the focus, because the gesture may still be cancelled
+   private func beginOpening() -> Bool {
+      guard let window, !isInFront else { return false }
+      if isClosing {
+         setClosing(false)
+         return true
+      }
+      if isVisible {
+         show() // a window behind other apps only has to come forward
+         return false
+      }
+      shownAt = Date()
+      prepare()
+      configure()
+      LauncherTransition.shared.jump(to: 0)
+      NSApp.unhideWithoutActivation()
+      window.orderFrontRegardless()
+      return true
+   }
+
+   /// Finishes the closing movement, then hides
+   private func close() {
+      setClosing(true)
+      LauncherTransition.shared.settle(to: 0) { [weak self] in self?.hide() }
+   }
+
+   /// Clicks go to whatever is behind the disappearing launcher
+   private func setClosing(_ closing: Bool) {
+      isClosing = closing
+      window?.ignoresMouseEvents = closing
    }
 
    private func prepare() {
