@@ -3,15 +3,13 @@ import SwiftUI
 struct SettingsColorPicker: View {
    let title: String
    @Binding var hexColor: String?
-   let defaultColor: String
-   
-   @State private var selectedColor: Color
-   
-   init(title: String, hexColor: Binding<String?>, defaultColor: String = "FFFFFF") {
-      self.title = title
-      self._hexColor = hexColor
-      self.defaultColor = defaultColor
-      self._selectedColor = State(initialValue: Color(hex: hexColor.wrappedValue ?? defaultColor))
+
+   /// Without a color of its own the text follows light and dark mode
+   private var selectedColor: Binding<Color> {
+      Binding(
+         get: { hexColor.map { Color(hex: $0) } ?? Color(nsColor: .labelColor) },
+         set: { if let hex = $0.toHex() { hexColor = hex } }
+      )
    }
    
    var body: some View {
@@ -21,22 +19,16 @@ struct SettingsColorPicker: View {
             .foregroundColor(.secondary)
             .frame(width: 140, alignment: .leading)
          
-         ColorPicker("", selection: $selectedColor, supportsOpacity: false)
+         ColorPicker("", selection: selectedColor, supportsOpacity: false)
             .labelsHidden()
-            .onChange(of: selectedColor) { _, newColor in
-               if let hex = newColor.toHex() {
-                  hexColor = hex
-               }
-            }
          
-         Text("#\(hexColor ?? defaultColor)")
+         Text(hexColor.map { "#\($0)" } ?? L10n.automatic)
             .font(.system(size: 12, design: .monospaced))
             .foregroundColor(.secondary)
-            .frame(width: 70, alignment: .leading)
+            .frame(width: 90, alignment: .leading)
          
          Button(action: {
             hexColor = nil
-            selectedColor = Color(hex: defaultColor)
          }) {
             Image(systemName: "xmark.circle.fill")
                .foregroundColor(.secondary)
@@ -44,7 +36,7 @@ struct SettingsColorPicker: View {
          }
          .buttonStyle(.plain)
          .disabled(hexColor == nil)
-         .help("Reset to default")
+         .help(L10n.resetToDefaults)
       }
       .padding(.vertical, 4)
    }

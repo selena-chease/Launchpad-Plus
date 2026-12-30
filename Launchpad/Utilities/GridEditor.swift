@@ -31,7 +31,9 @@ enum GridEditor {
       }
       let moved = extract(ids, from: &pages)
       guard let slot else {
-         pages[page].append(contentsOf: moved.map { $0.withUpdatedPage(page).withSlot(nil) })
+         // On a full page the last items make room, so the moved ones don't end up on the next page
+         let index = min(pages[page].count, max(capacity - moved.count, 0))
+         pages[page].insert(contentsOf: moved.map { $0.withUpdatedPage(page).withSlot(nil) }, at: index)
          return
       }
       var taken = Set(pages[page].compactMap(\.slot))

@@ -60,7 +60,7 @@ struct LocationsSettings: View {
                            Image(systemName: "folder.fill")
                               .foregroundColor(.blue)
                            Text(location)
-   .font(.body)
+                              .font(.body)
                               .lineLimit(1)
                               .truncationMode(.middle)
                            Spacer()
@@ -100,8 +100,10 @@ struct LocationsSettings: View {
    }
    
    private func addLocation() {
-      let trimmedLocation = newLocation.trimmingCharacters(in: .whitespaces)
-      guard !trimmedLocation.isEmpty else { return }
+      let entered = newLocation.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !entered.isEmpty else { return }
+      // Resolves ~ and removes a slash at the end
+      let trimmedLocation = (entered as NSString).standardizingPath
       
       var isDirectory: ObjCBool = false
       let exists = FileManager.default.fileExists(atPath: trimmedLocation, isDirectory: &isDirectory)
@@ -134,8 +136,8 @@ struct LocationsSettings: View {
       settings.customAppLocations.append(trimmedLocation)
       
       // Reload apps to include new location
-      appManager.loadAppGridItems(appsPerPage: settingsManager.settings.appsPerPage)
-      
+      reload()
+
       newLocation = ""
    }
    
@@ -150,7 +152,12 @@ struct LocationsSettings: View {
       settings.customAppLocations.remove(at: index)
       
       // Reload apps to reflect removed location
+      reload()
+   }
+
+   private func reload() {
       appManager.loadAppGridItems(appsPerPage: settingsManager.settings.appsPerPage)
+      appManager.watchAppFolders()
    }
    
    private func selectFolder() {

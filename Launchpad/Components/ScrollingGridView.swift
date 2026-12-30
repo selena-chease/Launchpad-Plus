@@ -41,7 +41,11 @@ struct ScrollingGridView: View {
          .onChange(of: state.scrollTarget) { _, target in
             guard let target else { return }
             withAnimation(LaunchpadConstants.easeInOutAnimation) {
-               target == .top ? proxy.scrollTo("top", anchor: .top) : proxy.scrollTo("bottom", anchor: .bottom)
+               switch target {
+               case .top: proxy.scrollTo("top", anchor: .top)
+               case .bottom: proxy.scrollTo("bottom", anchor: .bottom)
+               case .item(let id): proxy.scrollTo(id)
+               }
             }
             state.scrollTarget = nil
          }

@@ -50,6 +50,10 @@ struct AppGridItemView: View {
          let state = LauncherState.shared
          if hovering { state.hoveredItem = item.id } else if state.hoveredItem == item.id { state.hoveredItem = nil }
       }
+      // A hidden or moved item doesn't report that the pointer left it
+      .onDisappear {
+         if LauncherState.shared.hoveredItem == item.id { LauncherState.shared.hoveredItem = nil }
+      }
    }
 
    private var scale: CGFloat {

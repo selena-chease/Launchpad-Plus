@@ -5,15 +5,18 @@ struct OverlayPanel<Header: View, Content: View>: View {
    let count: Int
    let columns: Int
    let settings: LaunchpadSettings
+   /// The app selected with the keyboard, which is kept in view
+   let selectedId: UUID?
    @ViewBuilder let header: () -> Header
    @ViewBuilder let content: (LayoutMetrics) -> Content
    private var dropDelegate: FolderDropDelegate?
 
-   init(count: Int, columns: Int, settings: LaunchpadSettings,
+   init(count: Int, columns: Int, settings: LaunchpadSettings, selectedId: UUID? = nil,
         @ViewBuilder header: @escaping () -> Header, @ViewBuilder content: @escaping (LayoutMetrics) -> Content) {
       self.count = count
       self.columns = columns
       self.settings = settings
+      self.selectedId = selectedId
       self.header = header
       self.content = content
    }
@@ -37,12 +40,18 @@ struct OverlayPanel<Header: View, Content: View>: View {
 
          VStack(spacing: 0) {
             header().frame(height: headerHeight)
-            ScrollView(.vertical, showsIndicators: false) {
-               LazyVGrid(columns: GridLayoutUtility.createGridColumns(count: columns, cellWidth: layout.cellWidth, spacing: 0), spacing: 0) {
-                  content(layout)
+            ScrollViewReader { proxy in
+               ScrollView(.vertical, showsIndicators: false) {
+                  LazyVGrid(columns: GridLayoutUtility.createGridColumns(count: columns, cellWidth: layout.cellWidth, spacing: 0), spacing: 0) {
+                     content(layout)
+                  }
+               }
+               .scrollBounceBehavior(.basedOnSize)
+               .onChange(of: selectedId) { _, id in
+                  guard let id else { return }
+                  withAnimation(LaunchpadConstants.easeInOutAnimation) { proxy.scrollTo(id) }
                }
             }
-            .scrollBounceBehavior(.basedOnSize)
          }
          .padding(.horizontal, padding)
          .padding(.bottom, padding)
@@ -101,6 +110,7 @@ struct EditableName: View {
                   text = name
                   isEditing = true
                   LauncherState.shared.isEditingName = true
+                  LauncherState.shared.isNameEditCancelled = false
                }
          }
       }
@@ -109,9 +119,13 @@ struct EditableName: View {
 
    private func finish() {
       guard isEditing else { return }
+      let state = LauncherState.shared
+      let isCancelled = state.isNameEditCancelled
       isEditing = false
-      LauncherState.shared.isEditingName = false
+      state.isEditingName = false
+      state.isNameEditCancelled = false
       let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-      if trimmed != name { onCommit(trimmed) }
+      if !isCancelled && trimmed != name { onCommit(trimmed) }
+      state.focusSearch.send()
    }
 }

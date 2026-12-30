@@ -18,14 +18,14 @@ while IFS= read -r -d '' source; do
 done < <(find "$ROOT/Launchpad" -name '*.swift' ! -name 'LaunchpadApp.swift' -print0 | sort -z)
 
 # 1. App code as a testable library (everything except the @main entry point)
-xcrun --sdk macosx swiftc -Onone -enable-testing -parse-as-library -swift-version 6 \
+xcrun --sdk macosx swiftc -Onone -whole-module-optimization -num-threads 4 -enable-testing -parse-as-library -swift-version 6 \
     -target "$TARGET" -module-name LaunchpadPlus \
     -emit-library -emit-module -emit-module-path "$STAGE/LaunchpadPlus.swiftmodule" \
     -Xlinker -install_name -Xlinker "$STAGE/libLaunchpadPlus.dylib" \
     -lsqlite3 "${sources[@]}" -o "$STAGE/libLaunchpadPlus.dylib"
 
 # 2. Test bundle
-xcrun --sdk macosx swiftc -Onone -parse-as-library -swift-version 6 \
+xcrun --sdk macosx swiftc -Onone -whole-module-optimization -num-threads 4 -parse-as-library -swift-version 6 \
     -target "$TARGET" -module-name LaunchpadPlusTests \
     -I "$STAGE" -L "$STAGE" -lLaunchpadPlus \
     -F "$PLATFORM/Developer/Library/Frameworks" \

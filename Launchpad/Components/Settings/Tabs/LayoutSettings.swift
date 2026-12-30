@@ -42,7 +42,7 @@ struct LayoutSettings: View {
                value: $settings.iconSize,
                range: 50...200,
                step: 10,
-               minLabel: L10n.number10,
+               minLabel: "50",
                maxLabel: L10n.number200
             )
 

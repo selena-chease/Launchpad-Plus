@@ -24,7 +24,9 @@ final class IconCacheManager {
          return cachedIcon
       }
 
-      let icon = NSWorkspace.shared.icon(forFile: path).flattenedForConsistency(targetPixelSize: pixelSize)
+      // Safari is a link to the system volume; the icon of a link has an arrow on it
+      let target = (path as NSString).resolvingSymlinksInPath
+      let icon = NSWorkspace.shared.icon(forFile: target).flattenedForConsistency(targetPixelSize: pixelSize)
       cache[path] = icon
       return icon
    }

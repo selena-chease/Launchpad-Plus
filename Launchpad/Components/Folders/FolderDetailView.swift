@@ -13,6 +13,7 @@ struct FolderDetailView: View {
    var body: some View {
       OverlayPanel(
          count: folder.apps.count, columns: Self.columns(for: folder, settings: settings), settings: settings,
+         selectedId: selectedIndex.flatMap { folder.apps.indices.contains($0) ? folder.apps[$0].id : nil },
          header: {
             EditableName(name: folder.name, placeholder: L10n.untitledFolder) { name in
                var updated = folder

@@ -57,7 +57,11 @@ struct ItemContextMenu: View {
       if isInGrid && canEdit { moveMenu }
       CategoryContextMenu(app: app)
       Divider()
-      Button(L10n.hideApp) { manager.hideApp(path: app.path) }
+      if manager.hiddenAppPaths.contains(app.path) { // found by the search
+         Button(L10n.unhideApp) { manager.unhideApp(path: app.path, appsPerPage: GridDrop.settings.appsPerPage) }
+      } else {
+         Button(L10n.hideApp) { manager.hideApp(path: app.path) }
+      }
       if Uninstaller.canUninstall(app) {
          Button(L10n.uninstallMenu, role: .destructive) { state.uninstallPlan = Uninstaller.plan(for: app) }
       }

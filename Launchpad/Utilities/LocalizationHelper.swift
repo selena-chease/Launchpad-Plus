@@ -22,6 +22,10 @@ struct L10n {
    // MARK: - Settings View
    static let launchpadSettings = "launchpad_settings".localized
    static let resetToDefaults = "reset_to_defaults".localized
+   static let resetMessage = "reset_message".localized
+   static let automatic = "automatic".localized
+   static let moveUp = "move_up".localized
+   static let moveDown = "move_down".localized
    static let features = "features".localized
    
    // MARK: - Layout Settings

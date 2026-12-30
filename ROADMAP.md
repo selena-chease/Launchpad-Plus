@@ -6,13 +6,12 @@ Ideas for what could come after version 3.5. Nothing here is promised or schedul
 
 ## Start here
 
-If only five things get built, these give the most for the work:
+If only four things get built, these give the most for the work:
 
 1. **Signed releases and automatic updates**: removes the hardest step for new users
-2. **Full keyboard navigation in the grid**: makes the launcher usable without a mouse
-3. **Undo for every layout change**: makes rearranging safe
-4. **Search aliases and typo tolerance**: finds the app even when you type it "wrong"
-5. **Layout profiles**: the first big feature the original Launchpad never had
+2. **Undo for every layout change**: makes rearranging safe
+3. **Search aliases and typo tolerance**: finds the app even when you type it "wrong"
+4. **Layout profiles**: the first big feature the original Launchpad never had
 
 ## Next: polish what exists
 
@@ -20,7 +19,7 @@ If only five things get built, these give the most for the work:
 |---|---|---|
 | **Signed releases** | Publish signed and notarized builds, so nobody has to run `xattr` in Terminal. The release workflow has a job for this; it needs an Apple Developer ID and a first real run. | S |
 | **Automatic updates** | Check for new versions, show the release notes and install with one click. Depends on signed releases. | M |
-| **Keyboard navigation in the grid** | Select icons with the arrow keys on every page, not only in search and folders. Open with Enter, move with a modifier key. | M |
+| **Arrange with the keyboard** | Move the selected icon with a modifier key and the arrow keys. Selecting and opening already work. | S |
 | **Undo and redo** | `⌘Z` for moving, grouping, renaming and hiding. Today only Reorganize can be undone. | M |
 | **Typo-tolerant search** | "Sfari" finds Safari. Search already handles initials, accents and romanized names. | S |
 | **Search aliases** | Give an app your own keywords, such as "ps" for Photoshop or "mail" for Outlook. | S |

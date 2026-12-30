@@ -15,12 +15,16 @@ extension LaunchpadSettings {
    }
 
    /// Decodes saved settings. Settings added since they were saved keep their defaults,
-   /// so an update never throws away the user's preferences or product key.
+   /// so an update never throws away the user's preferences or product key. The same goes for values it can't read.
    static func decode(from data: Data) throws -> LaunchpadSettings {
       let defaults = try JSONSerialization.jsonObject(with: JSONEncoder().encode(LaunchpadSettings())) as? [String: Any] ?? [:]
       let saved = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
-      let merged = try JSONSerialization.data(withJSONObject: defaults.merging(saved) { $1 })
-      return try JSONDecoder().decode(LaunchpadSettings.self, from: merged).clamped()
+      func decode(_ values: [String: Any]) throws -> LaunchpadSettings {
+         let merged = try JSONSerialization.data(withJSONObject: defaults.merging(values) { $1 })
+         return try JSONDecoder().decode(LaunchpadSettings.self, from: merged)
+      }
+      if let settings = try? decode(saved) { return settings.clamped() }
+      return try decode(saved.filter { (try? decode([$0.key: $0.value])) != nil }).clamped()
    }
 
    /// Keeps every number in the range the settings window offers

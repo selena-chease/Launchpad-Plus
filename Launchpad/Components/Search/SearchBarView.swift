@@ -113,6 +113,8 @@ struct SearchBarView: View {
       // Typing always goes to the search field, also after renaming or closing a dialog
       .onReceive(LauncherState.shared.$openings) { _ in focus() }
       .onReceive(LauncherState.shared.$openFolderId) { _ in focus() }
+      .onReceive(LauncherState.shared.$selectedCategory) { _ in focus() }
+      .onReceive(LauncherState.shared.focusSearch) { focus() }
       .onReceive(LauncherState.shared.$showSettings) { if !$0 { focus() } }
    }
 

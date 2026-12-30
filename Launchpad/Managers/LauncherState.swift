@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// What is currently going on in the launcher window
@@ -6,11 +7,16 @@ import SwiftUI
 final class LauncherState: ObservableObject {
    static let shared = LauncherState()
 
-   enum ScrollTarget { case top, bottom }
+   enum ScrollTarget: Equatable { case top, bottom, item(UUID) }
 
    /// Page 0 shows the categories, the grid starts at page 1
    @Published var currentPage = 1
    @Published var searchText = ""
+   // Kept here because the key handler outlives the view it belongs to, where changes to its @State are lost
+   @Published var searchResults: [AppInfo] = []
+   @Published var searchIndex = 0
+   /// The app selected with the keyboard in the open folder
+   @Published var folderIndex: Int?
    @Published var showSettings = false
    @Published var selection: Set<UUID> = []
    @Published var draggedItem: AppGridItem?
@@ -33,9 +39,14 @@ final class LauncherState: ObservableObject {
    /// Not published: only event handlers need these
    var hoveredItem: UUID?
    var isEditingName = false
+   /// Escape was pressed, so the name being edited stays as it was
+   var isNameEditCancelled = false
    /// The mouse button turned a page, so releasing it isn't a click
    var didSwipe = false
    var isRecordingHotKey = false
+
+   /// Puts the cursor back into the search field
+   let focusSearch = PassthroughSubject<Void, Never>()
 
    var hasOverlay: Bool {
       openFolderId != nil || selectedCategory != nil || showSettings

@@ -1,6 +1,24 @@
 import Foundation
 
 struct NavigationHelper {
+   enum Direction { case left, right, up, down }
+
+   /// The next icon in a grid that may have empty cells. Returns nil if there is none in that direction.
+   static func nextCell(from index: Int, _ direction: Direction, occupied: [Bool], columns: Int) -> Int? {
+      guard occupied.indices.contains(index), columns > 0 else { return nil }
+      let cells: StrideTo<Int>
+      switch direction {
+      case .left: cells = stride(from: index - 1, to: -1, by: -1)
+      case .right: cells = stride(from: index + 1, to: occupied.count, by: 1)
+      case .up: cells = stride(from: index - columns, to: -1, by: -columns)
+      case .down: cells = stride(from: index + columns, to: occupied.count, by: columns)
+      }
+      if let next = cells.first(where: { occupied[$0] }) { return next }
+      // The last row may be shorter than the others
+      guard direction == .down, let last = occupied.lastIndex(of: true), last / columns > index / columns else { return nil }
+      return last
+   }
+
    static func navigateLeft(currentIndex: Int, itemCount: Int) -> Int {
       guard itemCount > 0 else { return currentIndex }
 

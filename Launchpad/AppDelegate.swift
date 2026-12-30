@@ -41,6 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
    func applicationDidBecomeActive(_ notification: Notification) {
       // The permission for the F4 key may have been granted in the meantime
       TriggerManager.shared.apply(SettingsManager.shared.settings)
+      windowController.cameToFront()
    }
 
    func applicationDidHide(_ notification: Notification) {

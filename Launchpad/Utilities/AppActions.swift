@@ -21,8 +21,9 @@ enum AppActions {
    static func addToDock(_ app: AppInfo) {
       let dock = "com.apple.dock" as CFString, key = "persistent-apps" as CFString
       CFPreferencesAppSynchronize(dock)
-      let tiles = CFPreferencesCopyAppValue(key, dock) as? [[String: Any]] ?? []
-      guard let updated = dockTiles(tiles, adding: app.path) else { return }
+      // Never replace a Dock whose contents couldn't be read
+      guard let tiles = CFPreferencesCopyAppValue(key, dock) as? [[String: Any]],
+            let updated = dockTiles(tiles, adding: app.path) else { return }
       CFPreferencesSetAppValue(key, updated as CFArray, dock)
       guard CFPreferencesAppSynchronize(dock) else { return }
       NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").forEach { $0.terminate() }

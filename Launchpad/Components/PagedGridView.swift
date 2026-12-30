@@ -6,9 +6,6 @@ struct PagedGridView: View {
    let settings: LaunchpadSettings
    @ObservedObject var state: LauncherState
 
-   @State private var searchResults: [AppInfo] = []
-   @State private var searchIndex = 0
-   @State private var folderIndex: Int?
    @State private var pager = PagerOffset()
    @State private var input = PagerInput()
    @State private var eventMonitor: Any?
@@ -43,7 +40,7 @@ struct PagedGridView: View {
                      .allowsHitTesting(state.searchText.isEmpty)
 
                   if !state.searchText.isEmpty {
-                     SearchResultsView(apps: searchResults, settings: settings, layout: layout, selectedIndex: searchIndex)
+                     SearchResultsView(apps: state.searchResults, settings: settings, layout: layout, selectedIndex: state.searchIndex)
                   }
                }
                .onAppear { input.pageWidth = geo.size.width }
@@ -68,7 +65,7 @@ struct PagedGridView: View {
          }
 
          if let folder = openFolder {
-            FolderDetailView(folder: folder, settings: settings, state: state, selectedIndex: folderIndex)
+            FolderDetailView(folder: folder, settings: settings, state: state, selectedIndex: state.folderIndex)
                .transition(.scale(scale: 0.85).combined(with: .opacity))
          }
 
@@ -80,8 +77,12 @@ struct PagedGridView: View {
       .onAppear(perform: startEventMonitoring)
       .onDisappear(perform: stopEventMonitoring)
       .onChange(of: state.searchText) { updateSearch() }
-      .onChange(of: pages) { updateSearch(keepSelection: true) }
-      .onChange(of: state.openFolderId) { folderIndex = nil }
+      .onChange(of: pages) {
+         updateSearch(keepSelection: true)
+         // Its last app was hidden or uninstalled
+         if state.openFolderId != nil && openFolder == nil { state.openFolder(nil) }
+      }
+      .onChange(of: state.openFolderId) { state.folderIndex = nil }
       .onChange(of: state.openings) { resetPager() }
    }
 
@@ -100,7 +101,10 @@ struct PagedGridView: View {
                      } else if page == 0 {
                         CategoryPageView(allApps: pages.joined().flatMap(\.allApps), settings: settings)
                      } else {
-                        SinglePageView(items: pages[page - 1], page: page - 1, layout: layout, settings: settings, state: state)
+                        SinglePageView(
+                           items: pages[page - 1], page: page - 1, layout: layout, settings: settings, selection: state.selection,
+                           dropTarget: state.dropTarget, draggedId: state.draggedItem?.id, isEditMode: state.isEditMode
+                        )
                      }
                   }
                   .frame(width: size.width, height: size.height)
@@ -130,7 +134,7 @@ struct PagedGridView: View {
    private func updateSearch(keepSelection: Bool = false) {
       state.currentPage = min(state.currentPage, lastPage)
       guard !state.searchText.isEmpty else {
-         searchResults = []
+         state.searchResults = []
          return
       }
       if state.openFolderId != nil { state.openFolder(nil) }
@@ -144,8 +148,8 @@ struct PagedGridView: View {
       results += pages.joined().compactMap(\.folder)
          .filter { SearchHelper.matches(state.searchText, name: $0.name) }
          .flatMap(\.apps).filter { !found.contains($0.path) }
-      searchResults = results
-      searchIndex = keepSelection ? min(searchIndex, max(results.count - 1, 0)) : 0
+      state.searchResults = results
+      state.searchIndex = keepSelection ? min(state.searchIndex, max(results.count - 1, 0)) : 0
    }
 
    // MARK: - Page turning
@@ -153,6 +157,8 @@ struct PagedGridView: View {
    private func turnPage(_ step: Int, createPage: Bool = false) {
       let target = state.currentPage + step
       if createPage && target > lastPage && AppManager.shared.sortOrder == .defaultLayout {
+         // Files from other apps can't be dropped on an empty page
+         guard state.draggedItem != nil else { return }
          // One empty page is enough; it disappears again if nothing is dropped there
          guard pages.last?.isEmpty == false else { return }
          AppManager.shared.pages.append([])
@@ -193,12 +199,13 @@ struct PagedGridView: View {
       guard eventMonitor == nil else { return }
       let events: NSEvent.EventTypeMask = [.scrollWheel, .keyDown, .flagsChanged, .leftMouseDown, .leftMouseDragged, .leftMouseUp, .otherMouseDown]
       eventMonitor = NSEvent.addLocalMonitorForEvents(matching: events) { event in
+         // The key may be released while a dialog is open
+         if event.type == .flagsChanged { handleFlags(event) }
          // Dialogs and panels have their own windows
          guard event.window === LauncherWindowController.shared.window, event.window?.attachedSheet == nil else { return event }
          switch event.type {
          case .scrollWheel: return handleScroll(event)
          case .keyDown: return handleKey(event)
-         case .flagsChanged: handleFlags(event)
          case .leftMouseDown, .leftMouseDragged, .leftMouseUp: handleMouse(event)
          case .otherMouseDown: return handleSideButton(event)
          default: break
@@ -336,9 +343,6 @@ struct PagedGridView: View {
    private mutating func update(pages: [[AppGridItem]], settings: LaunchpadSettings) {
       let old = self
       self = PagedGridView(pages: pages, settings: settings, state: state)
-      _searchResults = old._searchResults
-      _searchIndex = old._searchIndex
-      _folderIndex = old._folderIndex
       _pager = old._pager
       _input = old._input
       _eventMonitor = old._eventMonitor
@@ -350,6 +354,7 @@ struct PagedGridView: View {
       } else if !state.searchText.isEmpty {
          state.searchText = ""
       } else if state.isEditingName {
+         state.isNameEditCancelled = true
          NSApp.keyWindow?.makeFirstResponder(nil)
       } else if state.openFolderId != nil {
          state.openFolder(nil)
@@ -364,25 +369,69 @@ struct PagedGridView: View {
 
    private func handleArrow(_ key: UInt16, command: Bool) -> Bool {
       if !state.searchText.isEmpty {
-         guard !command, !searchResults.isEmpty else { return false }
-         searchIndex = move(key, from: searchIndex, count: searchResults.count, columns: settings.columns)
+         guard !command, !state.searchResults.isEmpty else { return false }
+         state.searchIndex = move(key, from: state.searchIndex, count: state.searchResults.count, columns: settings.columns)
          return true
       }
       if let folder = openFolder {
          let columns = FolderDetailView.columns(for: folder, settings: settings)
-         folderIndex = folderIndex.map { move(key, from: $0, count: folder.apps.count, columns: columns) } ?? 0
+         state.folderIndex = state.folderIndex.map { move(key, from: $0, count: folder.apps.count, columns: columns) } ?? 0
          return true
       }
       guard state.selectedCategory == nil else { return true }
-      if settings.layoutMode == .scroll {
-         guard command, key == KeyCodeConstants.upArrow || key == KeyCodeConstants.downArrow else { return false }
-         state.scrollTarget = key == KeyCodeConstants.upArrow ? .top : .bottom
-      } else if key == KeyCodeConstants.leftArrow {
-         turnPage(-1)
-      } else if key == KeyCodeConstants.rightArrow {
-         turnPage(1)
+      if command {
+         if !isPaged && (key == KeyCodeConstants.upArrow || key == KeyCodeConstants.downArrow) {
+            state.scrollTarget = key == KeyCodeConstants.upArrow ? .top : .bottom
+         } else if isPaged && (key == KeyCodeConstants.leftArrow || key == KeyCodeConstants.rightArrow) {
+            turnPage(key == KeyCodeConstants.leftArrow ? -1 : 1)
+         }
+         return true
       }
+      moveSelection(key)
       return true
+   }
+
+   /// The icons the arrow keys move through: the visible page with its empty cells, or everything in the scrolling view
+   private func cells(onPage page: Int) -> [AppGridItem?] {
+      guard isPaged else { return pages.flatMap { $0 } }
+      guard pages.indices.contains(page - 1) else { return [] }
+      return settings.freeLayout ? GridEditor.arrange(pages[page - 1], capacity: settings.appsPerPage) : pages[page - 1]
+   }
+
+   /// ↑ and ↓ start selecting icons. As long as nothing is selected, ← and → turn pages.
+   private func moveSelection(_ key: UInt16) {
+      let cells = cells(onPage: state.currentPage)
+      let direction: NavigationHelper.Direction
+      switch key {
+      case KeyCodeConstants.leftArrow: direction = .left
+      case KeyCodeConstants.rightArrow: direction = .right
+      case KeyCodeConstants.upArrow: direction = .up
+      default: direction = .down
+      }
+
+      guard state.selection.count == 1, let index = cells.firstIndex(where: { $0.map { state.selection.contains($0.id) } ?? false }) else {
+         if isPaged && direction == .left { return turnPage(-1) }
+         if isPaged && direction == .right { return turnPage(1) }
+         return select(cells.compactMap { $0 }.first)
+      }
+      if let next = NavigationHelper.nextCell(from: index, direction, occupied: cells.map { $0 != nil }, columns: settings.columns) {
+         select(cells[next])
+      } else if direction == .up {
+         state.selection = []
+      } else if isPaged && direction == .left {
+         let previous = self.cells(onPage: state.currentPage - 1).compactMap { $0 }.last
+         turnPage(-1)
+         select(previous)
+      } else if isPaged && direction == .right && state.currentPage < lastPage {
+         let next = self.cells(onPage: state.currentPage + 1).compactMap { $0 }.first
+         turnPage(1)
+         select(next)
+      }
+   }
+
+   private func select(_ item: AppGridItem?) {
+      state.selection = item.map { [$0.id] } ?? []
+      if !isPaged, let item { state.scrollTarget = .item(item.id) }
    }
 
    private func move(_ key: UInt16, from index: Int, count: Int, columns: Int) -> Int {
@@ -396,16 +445,18 @@ struct PagedGridView: View {
 
    private func handleReturn() {
       if !state.searchText.isEmpty {
-         guard searchResults.indices.contains(searchIndex) else { return }
-         AppLauncher.launch(path: searchResults[searchIndex].path)
+         guard state.searchResults.indices.contains(state.searchIndex) else { return }
+         AppLauncher.launch(path: state.searchResults[state.searchIndex].path)
       } else if let folder = openFolder {
-         guard let folderIndex, folder.apps.indices.contains(folderIndex) else { return }
-         AppLauncher.launch(path: folder.apps[folderIndex].path)
+         guard let index = state.folderIndex, folder.apps.indices.contains(index) else { return }
+         AppLauncher.launch(path: folder.apps[index].path)
       } else if let category = state.selectedCategory {
          let apps = CategoryManager.shared.getAppsForCategory(category: category, from: pages.joined().flatMap(\.allApps))
          AppLauncher.launch(paths: apps.map(\.path))
       } else if !state.selection.isEmpty {
-         let apps = pages.joined().filter { state.selection.contains($0.id) }.flatMap(\.allApps)
+         let items = pages.joined().filter { state.selection.contains($0.id) }
+         if items.count == 1 { return state.open(items[0]) }
+         let apps = items.flatMap(\.allApps)
          AppLauncher.launch(paths: apps.map(\.path))
       }
    }

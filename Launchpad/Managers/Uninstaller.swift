@@ -10,7 +10,8 @@ struct UninstallPlan: Identifiable {
 @MainActor
 enum Uninstaller {
    static func canUninstall(_ app: AppInfo) -> Bool {
-      !app.path.hasPrefix("/System/") && app.path != Bundle.main.bundlePath
+      // Safari looks like a normal app, but is a link to the system volume
+      !app.path.hasPrefix("/System/") && !(app.path as NSString).resolvingSymlinksInPath.hasPrefix("/System/") && app.path != Bundle.main.bundlePath
          && app.bundleId != Bundle.main.bundleIdentifier && FileManager.default.isDeletableFile(atPath: app.path)
    }
 
@@ -46,7 +47,7 @@ enum Uninstaller {
                return
             }
             AppManager.shared.loadAppGridItems(appsPerPage: SettingsManager.shared.settings.appsPerPage)
-            AppManager.shared.saveAppGridItems()
+            AppManager.shared.saveAppGridItems(forgetting: [plan.app.path])
             // The leftovers only go once the app itself is gone
             if includingRelatedFiles && !plan.relatedFiles.isEmpty {
                NSWorkspace.shared.recycle(plan.relatedFiles) { _, error in

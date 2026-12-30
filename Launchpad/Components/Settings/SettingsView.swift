@@ -34,11 +34,11 @@ enum SettingsTab: CaseIterable {
 
 struct SettingsView: View {
    private let settingsManager = SettingsManager.shared
-   private let appManager = AppManager.shared
    let onDismiss: () -> Void
 
    @State private var selectedTab: SettingsTab
    @State private var settings: LaunchpadSettings = SettingsManager.shared.settings
+   @State private var showResetConfirmation = false
 
    init(onDismiss: @escaping () -> Void, initialTab: SettingsTab = .layout) {
       self.onDismiss = onDismiss
@@ -107,7 +107,7 @@ struct SettingsView: View {
                   .scrollBounceBehavior(.basedOnSize)
 
                   HStack(spacing: 16) {
-                     Button(L10n.resetToDefaults, action: reset).buttonStyle(.bordered)
+                     Button(L10n.resetToDefaults) { showResetConfirmation = true }.buttonStyle(.bordered)
                      Spacer()
                      Button(L10n.cancel, action: onDismiss).buttonStyle(.bordered)
                      Button(L10n.apply, action: apply).buttonStyle(.borderedProminent)
@@ -126,20 +126,32 @@ struct SettingsView: View {
             RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.2), lineWidth: 1)
          )
       }
+      .alert(L10n.resetToDefaults, isPresented: $showResetConfirmation) {
+         Button(L10n.cancel, role: .cancel) {}
+         Button(L10n.resetToDefaults, role: .destructive, action: reset)
+      } message: {
+         Text(L10n.resetMessage)
+      }
    }
 
    private func apply() {
-      updateSettings()
-      onDismiss()
+      // A number that is still being typed only counts once its field loses the focus
+      NSApp.keyWindow?.makeFirstResponder(nil)
+      DispatchQueue.main.async {
+         settings = Self.save(settings, replacing: settingsManager.settings)
+         onDismiss()
+      }
    }
 
    private func reset() {
-      settings = settingsManager.resetToDefaults()
-      updateSettings()
+      let old = settingsManager.settings
+      settings = Self.save(settingsManager.resetToDefaults(), replacing: old)
    }
 
-   private func updateSettings() {
-      let old = settingsManager.settings
+   /// Saves the settings and updates everything that depends on what changed. Returns what was really saved.
+   static func save(_ newSettings: LaunchpadSettings, replacing old: LaunchpadSettings) -> LaunchpadSettings {
+      let settingsManager = SettingsManager.shared, appManager = AppManager.shared
+      var settings = newSettings
       // Changed outside of this window while it was open
       settings.sortOrder = old.sortOrder
       settingsManager.saveSettings(newSettings: settings)
@@ -163,5 +175,6 @@ struct SettingsView: View {
       }
       LauncherState.shared.currentPage = min(LauncherState.shared.currentPage, appManager.pages.count)
       AppDelegate.applySettings()
+      return settings
    }
 }

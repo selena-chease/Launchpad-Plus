@@ -12,13 +12,12 @@ struct CategoryBoxView: View {
       CategoryManager.shared.getAppsForCategory(category: category, from: allApps)
    }
 
-   private var previewApps: [AppInfo] {
-      Array(categoryApps.prefix(settings.categoryColumns * settings.categoryRows))
-   }
-
    var body: some View {
-      VStack(alignment: .leading, spacing: 12) {
-         Text(category.name)
+      let categoryApps = self.categoryApps
+      let previewApps = categoryApps.prefix(settings.categoryColumns * settings.categoryRows)
+
+      return VStack(alignment: .leading, spacing: 12) {
+         Text(category.name.isEmpty ? L10n.untitledCategory : category.name)
             .font(.system(size: 18, weight: .bold))
             .foregroundColor(.primary)
             .padding(.leading, 16)

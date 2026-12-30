@@ -17,6 +17,8 @@ class LaunchpadConstants {
    
    // MARK: - Timing Constants
    static let hoverDelay: TimeInterval = 0.8
+   /// How long an app that is no longer installed keeps its place in the layout
+   static let absentAppLifetime: TimeInterval = 90 * 24 * 60 * 60
    
    // MARK: - Opacity Constants
    static let overlayOpacity: Double = 0.3

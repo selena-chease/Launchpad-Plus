@@ -19,6 +19,8 @@ struct HotKeyRecorder: View {
          }
       }
       .onDisappear(perform: stop)
+      // Otherwise the shortcut would stay switched off while the launcher is closed
+      .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in stop() }
    }
 
    private func start() {

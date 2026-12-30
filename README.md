@@ -92,9 +92,11 @@ open "Launchpad Plus.app"
 | Keys | Action |
 | --- | --- |
 | Type anything | Search |
-| `←` `→` | Previous or next page |
-| `↑` `↓` `←` `→` | Move through search results and folders |
-| `↩` | Open the selected app |
+| `←` `→` | Previous or next page, while no icon is selected |
+| `⌘←` `⌘→` | Previous or next page, always |
+| `↑` `↓` | Select an icon |
+| `↑` `↓` `←` `→` | Move the selection in the grid, search results and folders |
+| `↩` | Open the selected app or folder |
 | `⌘`-click | Select several items to open, move, group or hide |
 | `⌘↑` `⌘↓` | Jump to the top or bottom in the scrolling view |
 | `⌘,` | Settings |
@@ -134,6 +136,7 @@ The interface is available in English and Hungarian.
 - [Quick fix](QUICKFIX.md): opening the app when macOS blocks it
 - [Troubleshooting](TROUBLESHOOTING.md): solutions to common problems
 - [Roadmap](ROADMAP.md): ideas for future versions
+- [Changelog](CHANGELOG.md): what changed since version 3.5
 
 ## Pricing and support
 

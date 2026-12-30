@@ -29,14 +29,11 @@ extension Color {
    
    /// Convert a Color to hex string
    func toHex() -> String? {
-      guard let components = NSColor(self).cgColor.components, components.count >= 3 else {
-         return nil
-      }
-      
-      let r = Int(components[0] * 255.0)
-      let g = Int(components[1] * 255.0)
-      let b = Int(components[2] * 255.0)
-      
+      // Grays have only one component, and the color panel also returns colors of other color spaces
+      guard let color = NSColor(self).usingColorSpace(.sRGB) else { return nil }
+      func byte(_ component: CGFloat) -> Int { Int((min(max(component, 0), 1) * 255).rounded()) }
+      let r = byte(color.redComponent), g = byte(color.greenComponent), b = byte(color.blueComponent)
+
       return String(format: "%02X%02X%02X", r, g, b)
    }
 }

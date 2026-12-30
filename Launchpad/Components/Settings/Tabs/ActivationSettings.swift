@@ -99,9 +99,14 @@ struct ActivationSettings: View {
    }
    
    private func validateAndActivate() {
-      settings.productKey = enteredProductKey.trimmingCharacters(in: .whitespacesAndNewlines)
+      let key = enteredProductKey.trimmingCharacters(in: .whitespacesAndNewlines)
       
-      if LaunchpadKeys.isActivated(key: settings.productKey) {
+      // A valid key is saved right away, and a wrong one never replaces it
+      if LaunchpadKeys.isActivated(key: key) {
+         settings.productKey = key
+         var saved = SettingsManager.shared.settings
+         saved.productKey = key
+         SettingsManager.shared.saveSettings(newSettings: saved)
          isValid = true
          validationMessage = L10n.activationSuccessful
          showValidationMessage = true

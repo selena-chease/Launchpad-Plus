@@ -9,7 +9,6 @@ final class AppManager: ObservableObject {
    private let gridItemsKey = "LaunchpadAppGridItems"
    private let hiddenAppsKey = "LaunchpadHiddenApps"
    private let customNamesKey = "LaunchpadCustomNames"
-   private let fileManager = FileManager.default
    private let iconManager = IconCacheManager.shared
    private let importManager = DatabaseImportManager.shared
    private let settingsManager = SettingsManager.shared
@@ -18,12 +17,14 @@ final class AppManager: ObservableObject {
    private struct CachedApp {
       var app: AppInfo
       let originalName: String
-      let modified: Date?
+      let modified: Date
       let read: Date
    }
 
    private var appCache: [String: CachedApp] = [:]
-   private var knownPaths: Set<String> = []
+   /// All installed apps with the time they were last changed, so that updates are noticed too
+   private var knownApps: [String: Date] = [:]
+   private var refreshTask: Task<Void, Never>?
    private var folderWatchers: [DispatchSourceFileSystemObject] = []
    private var watchedFolders: [String] = []
 
@@ -66,10 +67,11 @@ final class AppManager: ObservableObject {
       }
    }
 
-   func saveAppGridItems() {
+   /// Saves the arrangement. Uninstalled apps are passed as `forgotten`, so that no place is kept for them.
+   func saveAppGridItems(forgetting forgotten: Set<String> = []) {
       let items = pages.flatMap { $0 }
       guard sortOrder != .defaultLayout, let saved = savedLayout else {
-         userDefaults.set(items.map { $0.serialize() }, forKey: gridItemsKey)
+         userDefaults.set(keepingAbsentApps(in: items, forgetting: forgotten), forKey: gridItemsKey)
          return
       }
 
@@ -90,6 +92,65 @@ final class AppManager: ObservableObject {
       userDefaults.array(forKey: gridItemsKey) as? [[String: Any]]
    }
 
+   /// The user's own arrangement, also while a sorted view is shown
+   private var currentLayout: [[String: Any]] {
+      sortOrder == .defaultLayout ? keepingAbsentApps(in: pages.flatMap { $0 }) : savedLayout ?? []
+   }
+
+   /// Adds the saved apps that aren't on screen: hidden ones, and those that are missing for now because they are
+   /// being updated or their disk isn't connected. Otherwise they would lose their place, folder and usage count.
+   private func keepingAbsentApps(in items: [AppGridItem], forgetting forgotten: Set<String> = []) -> [[String: Any]] {
+      let shown = Set(items.flatMap(\.appPaths))
+      var known = shown.union(forgotten)
+      let now = Date().timeIntervalSinceReferenceDate
+
+      func absent(_ data: [String: Any]) -> [String: Any]? {
+         guard let path = data["path"] as? String, !known.contains(path) else { return nil }
+         var data = data
+         if hiddenAppPaths.contains(path) {
+            data["absentSince"] = nil
+         } else {
+            let since = data["absentSince"] as? Double ?? now
+            guard now - since < LaunchpadConstants.absentAppLifetime else { return nil }
+            data["absentSince"] = since
+         }
+         known.insert(path)
+         return data
+      }
+
+      var layout = Dictionary(grouping: items.map { $0.serialize() }) { $0["page"] as? Int ?? 0 }
+      var positions: [Int: Int] = [:]
+      for var data in savedLayout ?? [] {
+         let page = data["page"] as? Int ?? 0, position = positions[page, default: 0]
+         positions[page] = position + 1
+
+         var kept: [[String: Any]] = []
+         if let apps = data["apps"] as? [[String: Any]] {
+            let missing = apps.enumerated().compactMap { index, app in absent(app).map { (index: index, app: $0) } }
+            guard !missing.isEmpty else { continue }
+            let id = data["id"] as? String
+            let place = layout.lazy.compactMap { page, items in
+               items.firstIndex { $0["type"] as? String == "folder" && $0["id"] as? String == id }.map { (page: page, index: $0) }
+            }.first
+            if let place {
+               var members = layout[place.page]![place.index]["apps"] as? [[String: Any]] ?? []
+               for (index, app) in missing { members.insert(app, at: min(index, members.count)) }
+               layout[place.page]![place.index]["apps"] = members
+            } else if apps.contains(where: { shown.contains($0["path"] as? String ?? "") }) {
+               // The folder was dissolved in the meantime
+               kept = missing.map { $0.app.merging(["page": page]) { $1 } }
+            } else {
+               data["apps"] = missing.map(\.app)
+               kept = [data]
+            }
+         } else if let app = absent(data) {
+            kept = [app]
+         }
+         layout[page, default: []].insert(contentsOf: kept, at: min(position, layout[page]?.count ?? 0))
+      }
+      return layout.keys.sorted().flatMap { layout[$0]! }
+   }
+
    func clearAppGridItems(appsPerPage: Int) {
       userDefaults.removeObject(forKey: gridItemsKey)
       loadAppGridItems(appsPerPage: appsPerPage)
@@ -104,6 +165,8 @@ final class AppManager: ObservableObject {
    }
 
    func recalculatePages(appsPerPage: Int) {
+      // A sorted view has no pages of its own, so it is always filled completely
+      guard sortOrder == .defaultLayout else { return sortItems(by: sortOrder, appsPerPage: appsPerPage) }
       pages = groupItemsByPage(items: pages.flatMap { $0 }, appsPerPage: appsPerPage)
    }
 
@@ -134,9 +197,8 @@ final class AppManager: ObservableObject {
 
    /// Writes layout, categories, custom names and hidden apps to one file
    func exportBackup(to url: URL) throws {
-      let layout = sortOrder == .defaultLayout ? pages.flatMap { $0 }.map { $0.serialize() } : savedLayout ?? []
       let backup: [String: Any] = [
-         "layout": layout,
+         "layout": currentLayout,
          "categories": CategoryManager.shared.serializeCategories(),
          "customNames": customNames,
          "hiddenApps": hiddenAppPaths.sorted()
@@ -200,9 +262,15 @@ final class AppManager: ObservableObject {
       pages = groupItemsByPage(items: sorted.map { $0.withUpdatedPage(0).withSlot(nil) }, appsPerPage: appsPerPage)
    }
 
+   /// Opening apps changes these orders, but icons shouldn't move while the launcher is in use
+   func updateUsageOrder(appsPerPage: Int) {
+      guard sortOrder == .mostOpened || sortOrder == .lastOpened else { return }
+      sortItems(by: sortOrder, appsPerPage: appsPerPage)
+   }
+
    /// Permanently rearranges the user's own layout. Folders stay together.
    func reorganize(by rule: ReorganizeRule, appsPerPage: Int) {
-      let backup = sortOrder == .defaultLayout ? pages.flatMap { $0 }.map { $0.serialize() } : savedLayout
+      let backup = currentLayout
       if sortOrder != .defaultLayout {
          sortItems(by: .defaultLayout, appsPerPage: appsPerPage)
       }
@@ -259,9 +327,24 @@ final class AppManager: ObservableObject {
    }
 
    private func discoverApps() -> [AppInfo] {
-      let paths = Self.findApps(in: searchLocations)
-      knownPaths = Set(paths)
-      return paths.unique(by: \.self).map(appInfo).sorted { $0.name.lowercased() < $1.name.lowercased() }
+      knownApps = Self.installedApps(in: searchLocations)
+      return knownApps.map(appInfo).sorted(by: Self.byAppName)
+   }
+
+   private static func byAppName(_ app1: AppInfo, _ app2: AppInfo) -> Bool {
+      let order = app1.name.localizedStandardCompare(app2.name)
+      return order == .orderedSame ? app1.path < app2.path : order == .orderedAscending
+   }
+
+   private nonisolated static func installedApps(in directories: [String]) -> [String: Date] {
+      Dictionary(findApps(in: directories).map { ($0, modificationDate(ofPath: $0)) }) { first, _ in first }
+   }
+
+   /// Follows links, because Safari is one
+   private nonisolated static func modificationDate(ofPath path: String) -> Date {
+      var info = stat()
+      guard stat(path, &info) == 0 else { return .distantPast }
+      return Date(timeIntervalSince1970: Double(info.st_mtimespec.tv_sec) + Double(info.st_mtimespec.tv_nsec) / 1e9)
    }
 
    private nonisolated static func findApps(in directories: [String]) -> [String] {
@@ -280,8 +363,7 @@ final class AppManager: ObservableObject {
       }
    }
 
-   private func appInfo(forPath path: String) -> AppInfo {
-      let modified = (try? fileManager.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+   private func appInfo(forPath path: String, modified: Date) -> AppInfo {
       if var cached = appCache[path], cached.modified == modified, cached.read.timeIntervalSinceNow > -600 {
          cached.app.name = customNames[path] ?? cached.originalName
          cached.app.icon = iconManager.icon(forPath: path)
@@ -299,12 +381,18 @@ final class AppManager: ObservableObject {
          name: customNames[path] ?? name,
          icon: iconManager.icon(forPath: path),
          path: path,
-         bundleId: Bundle(path: path)?.bundleIdentifier ?? "unknown.bundle.\(name)",
+         bundleId: bundleId(forPath: path) ?? "unknown.bundle.\(name)",
          lastOpenedDate: metadata?.value(forAttribute: kMDItemLastUsedDate as String) as? Date,
          installDate: metadata?.value(forAttribute: kMDItemDateAdded as String) as? Date
       )
       appCache[path] = CachedApp(app: app, originalName: name, modified: modified, read: Date())
       return app
+   }
+
+   /// `Bundle` keeps what it read first, even if that was an app that was still being installed
+   private func bundleId(forPath path: String) -> String? {
+      let info = NSDictionary(contentsOf: URL(fileURLWithPath: path).appendingPathComponent("Contents/Info.plist"))
+      return info?["CFBundleIdentifier"] as? String ?? Bundle(path: path)?.bundleIdentifier
    }
 
    private func appName(metadata: NSMetadataItem?, fallback: String) -> String {
@@ -313,12 +401,12 @@ final class AppManager: ObservableObject {
       return name.lowercased().hasSuffix(".app") ? String(name.dropLast(4)) : name
    }
 
-   /// Looks for installed or removed apps in the background and reloads the grid only if there are any
+   /// Looks for installed, updated or removed apps in the background and reloads the grid only if there are any
    func refreshIfNeeded() {
       let locations = searchLocations
       Task {
-         let found = await Task.detached(priority: .utility) { Set(Self.findApps(in: locations)) }.value
-         guard found != knownPaths, LauncherState.shared.draggedItem == nil else { return }
+         let found = await Task.detached(priority: .utility) { Self.installedApps(in: locations) }.value
+         guard found != knownApps, LauncherState.shared.draggedItem == nil else { return }
          loadAppGridItems(appsPerPage: settingsManager.settings.appsPerPage)
       }
    }
@@ -334,11 +422,20 @@ final class AppManager: ObservableObject {
          guard descriptor >= 0 else { return nil }
          let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: .write, queue: .main)
          source.setEventHandler {
-            MainActor.assumeIsolated { AppManager.shared.refreshIfNeeded() }
+            MainActor.assumeIsolated { AppManager.shared.appFolderChanged() }
          }
          source.setCancelHandler { close(descriptor) }
          source.resume()
          return source
+      }
+   }
+
+   /// Installing an app reports many changes in a row, and at first the app isn't complete
+   private func appFolderChanged() {
+      refreshTask?.cancel()
+      refreshTask = Task {
+         try? await Task.sleep(for: .seconds(1))
+         if !Task.isCancelled { refreshIfNeeded() }
       }
    }
 
@@ -424,7 +521,8 @@ final class AppManager: ObservableObject {
    }
 
    func getHiddenApps() -> [AppInfo] {
-      return discoverApps().filter { hiddenAppPaths.contains($0.path) }
+      // Asked for while typing, so this doesn't search the disk again
+      hiddenAppPaths.compactMap { path in knownApps[path].map { appInfo(forPath: path, modified: $0) } }.sorted(by: Self.byAppName)
    }
 
    private func withoutHiddenApps(_ item: AppGridItem) -> AppGridItem? {

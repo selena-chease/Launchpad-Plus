@@ -5,7 +5,11 @@ struct SinglePageView: View {
    let page: Int
    let layout: LayoutMetrics
    let settings: LaunchpadSettings
-   let state: LauncherState
+   // Values instead of the state object: SwiftUI only redraws the page when one of its values changes
+   let selection: Set<UUID>
+   let dropTarget: UUID?
+   let draggedId: UUID?
+   let isEditMode: Bool
 
    private struct Cell: Identifiable {
       let id: String
@@ -29,10 +33,10 @@ struct SinglePageView: View {
                   if let item = cell.item {
                      InteractiveGridItem(
                         item: item, layout: layout, settings: settings,
-                        isDropTarget: state.dropTarget == item.id && state.draggedItem?.id != item.id,
-                        isSelected: state.selection.contains(item.id),
-                        isDragged: state.draggedItem?.id == item.id,
-                        isEditMode: state.isEditMode
+                        isDropTarget: dropTarget == item.id && draggedId != item.id,
+                        isSelected: selection.contains(item.id),
+                        isDragged: draggedId == item.id,
+                        isEditMode: isEditMode
                      )
                   } else {
                      EmptyArea(page: page)

@@ -11,6 +11,10 @@
 // MARK: - Settings View
 "launchpad_settings" = "Launchpad Settings";
 "reset_to_defaults" = "Reset to Defaults";
+"reset_message" = "This resets all settings right away. Your layout, categories, custom locations and product key are kept.";
+"automatic" = "Automatic";
+"move_up" = "Move Up";
+"move_down" = "Move Down";
 "features" = "Features";
 
 // MARK: - Layout Settings

@@ -141,6 +141,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
       let state = LauncherState.shared
       state.clearTransientState()
       if settings.resetOnRelaunch { state.reset() }
+      AppManager.shared.updateUsageOrder(appsPerPage: settings.appsPerPage)
       state.currentPage = min(state.currentPage, AppManager.shared.pages.count)
       if !settings.isActivated { state.showSettings = true }
       state.openings += 1
@@ -236,6 +237,11 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
    func appWasActivated() {
       guard window != nil else { return }
       if !isVisible { show() }
+   }
+
+   /// A click on the Dock icon that brings a window forward must not close it as well
+   func cameToFront() {
+      if isVisible { shownAt = Date() }
    }
 
    func otherAppWasActivated() {

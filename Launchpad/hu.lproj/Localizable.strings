@@ -11,6 +11,10 @@
 // MARK: - Settings View
 "launchpad_settings" = "Beállítások";
 "reset_to_defaults" = "Alapértelmezett";
+"reset_message" = "Ez azonnal visszaállítja az összes beállítást. Az elrendezés, a kategóriák, az egyéni helyek és a termékkulcs megmarad.";
+"automatic" = "Automatikus";
+"move_up" = "Mozgatás felfelé";
+"move_down" = "Mozgatás lefelé";
 "features" = "Funkciók";
 
 // MARK: - Layout Settings

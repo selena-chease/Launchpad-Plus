@@ -96,7 +96,9 @@ You can verify safety by:
 
 **Solutions:**
 - Verify apps are installed in `/Applications` or `/System/Applications`
-- Restart Launchpad Plus to refresh app list
+- Press `⌘R` to read all apps again
+- Add other folders under Settings > Locations
+- Check Settings > Hidden Apps
 - Check if app name matches what you're typing
 
 ## 📁 Folder Issues
@@ -139,9 +141,8 @@ You can verify safety by:
 ### Wrong Screen on Multi-Monitor Setup
 
 **Solutions:**
-- Launchpad Plus appears on the screen with the active window
-- Click on the target screen before launching
-- Configure in System Settings > Displays > Arrangement
+- Choose the display under Settings > Launching > Open On: the one with the pointer, the main display or the one with the Dock
+- The main display is set in System Settings > Displays > Arrangement
 
 ## 📝 Getting More Help
 

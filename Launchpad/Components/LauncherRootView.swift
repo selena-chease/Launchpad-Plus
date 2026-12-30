@@ -13,6 +13,8 @@ struct LauncherRootView: View {
 
          PagedGridView(pages: appManager.pages, settings: settings, state: state)
             .padding(state.insets)
+            // Otherwise typing would still go to the search field behind the settings
+            .disabled(state.showSettings)
             .opacity(state.showSettings ? LaunchpadConstants.overlayOpacity : 1.0)
             .animation(LaunchpadConstants.fadeAnimation, value: state.showSettings)
 
