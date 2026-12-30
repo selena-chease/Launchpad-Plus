@@ -12,7 +12,7 @@ final class MenuController: NSObject {
       let visible = settings.showMenuBarIcon || !settings.showDockIcon
       if visible, statusItem == nil {
          let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-         item.button?.image = NSImage(systemSymbolName: "square.grid.3x3.fill", accessibilityDescription: "LaunchpadPlus")
+         item.button?.image = NSImage(systemSymbolName: "square.grid.3x3.fill", accessibilityDescription: "Launchpad Plus")
          let menu = NSMenu()
          menu.addItem(command(L10n.openLauncher, #selector(openLauncher)))
          menu.addItem(command(L10n.settingsMenu, #selector(openSettings)))

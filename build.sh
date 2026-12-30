@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds LaunchpadPlus.app into the project root.
+# Builds Launchpad Plus.app into the project root.
 #
 # Optional environment variables:
 #   ARCHS          Architectures to build, e.g. "arm64 x86_64" (default: this Mac's)
@@ -7,7 +7,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-APP_NAME="LaunchpadPlus"
+APP_NAME="Launchpad Plus"
+EXECUTABLE="LaunchpadPlus" # also the module name; must match Info.plist
 MIN_MACOS="15.6"
 ARCHS="${ARCHS:-$(uname -m)}"
 SIGN_IDENTITY="${SIGN_IDENTITY:--}"
@@ -34,13 +35,13 @@ done < <(find "${SOURCE_DIR}" -name '*.swift' -print0 | sort -z)
 slices=()
 pids=()
 for arch in ${ARCHS}; do
-    slice="${STAGE_DIR}/${APP_NAME}-${arch}"
+    slice="${STAGE_DIR}/${EXECUTABLE}-${arch}"
     xcrun --sdk macosx swiftc \
         -O \
         -whole-module-optimization \
         -parse-as-library \
         -swift-version 6 \
-        -module-name "${APP_NAME}" \
+        -module-name "${EXECUTABLE}" \
         -target "${arch}-apple-macosx${MIN_MACOS}" \
         -framework SwiftUI \
         -framework AppKit \
@@ -52,7 +53,7 @@ for arch in ${ARCHS}; do
     slices+=("${slice}")
 done
 for pid in "${pids[@]}"; do wait "${pid}"; done
-lipo -create "${slices[@]}" -output "${MACOS_DIR}/${APP_NAME}"
+lipo -create "${slices[@]}" -output "${MACOS_DIR}/${EXECUTABLE}"
 
 # 2. Compile the light/dark AppIcon (AppIcon.icns + Assets.car) from the Icon Composer artwork
 xcrun actool "${SOURCE_DIR}/AppIcon.icon" \

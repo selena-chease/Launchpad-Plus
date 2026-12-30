@@ -140,7 +140,7 @@ struct ActionsSettings: View {
    private func exportLayout() {
       let panel = NSSavePanel()
       panel.allowedContentTypes = [.json]
-      panel.nameFieldStringValue = "LaunchpadPlus \(Date().formatted(.iso8601.year().month().day()))"
+      panel.nameFieldStringValue = "Launchpad Plus \(Date().formatted(.iso8601.year().month().day()))"
       guard panel.runModal() == .OK, let url = panel.url else { return }
       do {
          try appManager.exportBackup(to: url)

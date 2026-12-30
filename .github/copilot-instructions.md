@@ -1,8 +1,8 @@
-# LaunchpadPlus - Copilot Context
+# Launchpad Plus - Copilot Context
 
 ## Project Overview
 
-LaunchpadPlus is a modern macOS application launcher built with SwiftUI that serves as a replacement for Apple's deprecated Launchpad. It provides a beautiful, customizable interface for organizing and launching applications with advanced features like folders, search, and drag-and-drop functionality.
+Launchpad Plus is a modern macOS application launcher built with SwiftUI that serves as a replacement for Apple's deprecated Launchpad. It provides a beautiful, customizable interface for organizing and launching applications with advanced features like folders, search, and drag-and-drop functionality.
 
 ## Architecture & Key Features
 
@@ -316,4 +316,4 @@ Launchpad/
 4. **Apply**: Manager methods recalculate layout if needed
 5. **Save**: Automatic persistence via `didSet`
 
-This context provides comprehensive understanding of LaunchpadPlus's architecture, components, and development patterns for effective AI assistance.
+This context provides comprehensive understanding of Launchpad Plus's architecture, components, and development patterns for effective AI assistance.

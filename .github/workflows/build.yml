@@ -21,7 +21,7 @@ jobs:
     - name: Show Xcode version
       run: xcodebuild -version
       
-    - name: Build LaunchpadPlus
+    - name: Build Launchpad Plus
       run: ./build.sh
       
     - name: Run tests

@@ -1,4 +1,4 @@
-# 🗺️ LaunchpadPlus Roadmap
+# 🗺️ Launchpad Plus Roadmap
 
 Ideas for what could come after version 3.5. Nothing here is promised or scheduled; the order shows what looks most worthwhile. Existing features are listed in the [README](README.md).
 

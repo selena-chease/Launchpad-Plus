@@ -35,7 +35,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
       window.backgroundColor = .clear
       window.titleVisibility = .hidden
       window.titlebarAppearsTransparent = true
-      window.title = "LaunchpadPlus"
+      window.title = "Launchpad Plus"
       window.tabbingMode = .disallowed
       window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
       window.delegate = self

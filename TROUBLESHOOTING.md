@@ -1,24 +1,24 @@
 # 🛠️ Troubleshooting Guide
 
-This guide helps you resolve common issues with LaunchpadPlus.
+This guide helps you resolve common issues with Launchpad Plus.
 
 ## 🔒 macOS Security & Gatekeeper Issues
 
-### "LaunchpadPlus is malware" or moved to Trash
+### "Launchpad Plus is malware" or moved to Trash
 
-**Problem:** When opening LaunchpadPlus, macOS displays a warning that the app is malware and moves it to the Trash. You cannot find the "Open Anyway" option in System Settings > Privacy & Security.
+**Problem:** When opening Launchpad Plus, macOS displays a warning that the app is malware and moves it to the Trash. You cannot find the "Open Anyway" option in System Settings > Privacy & Security.
 
-**Why this happens:** LaunchpadPlus is not code-signed and notarized by Apple. macOS Gatekeeper blocks unsigned applications as a security measure starting with macOS Catalina (10.15) and newer versions.
+**Why this happens:** Launchpad Plus is not code-signed and notarized by Apple. macOS Gatekeeper blocks unsigned applications as a security measure starting with macOS Catalina (10.15) and newer versions.
 
 #### Solution 1: Remove Quarantine Attribute (Recommended)
 
 This is the safest and most reliable method:
 
-1. **Download LaunchpadPlus** and move it to your Applications folder
+1. **Download Launchpad Plus** and move it to your Applications folder
 2. **Open Terminal** (found in Applications > Utilities)
 3. **Run this command:**
    ```bash
-   xattr -cr /Applications/LaunchpadPlus.app
+   xattr -cr /Applications/Launchpad*Plus.app
    ```
 4. **Launch the app** - it should now open without issues
 
@@ -28,8 +28,8 @@ This is the safest and most reliable method:
 
 If Solution 1 doesn't work, try this:
 
-1. **Move LaunchpadPlus** to Applications folder
-2. **Right-click (or Control-click)** on LaunchpadPlus.app
+1. **Move Launchpad Plus** to Applications folder
+2. **Right-click (or Control-click)** on Launchpad Plus
 3. **Select "Open"** from the context menu
 4. **Click "Open"** in the security dialog that appears
 
@@ -45,7 +45,7 @@ This method creates a security exception for this specific app.
    sudo spctl --master-disable
    ```
 3. **Enter your password** when prompted
-4. **Open LaunchpadPlus** from Applications
+4. **Open Launchpad Plus** from Applications
 5. **Re-enable Gatekeeper immediately after:**
    ```bash
    sudo spctl --master-enable
@@ -55,10 +55,10 @@ This method creates a security exception for this specific app.
 
 Sometimes the "Open Anyway" button appears after the first attempt:
 
-1. **Try to open LaunchpadPlus** - it will be blocked
+1. **Try to open Launchpad Plus** - it will be blocked
 2. **Immediately go to** System Settings > Privacy & Security
 3. **Scroll down** to the Security section
-4. **Look for a message** about LaunchpadPlus being blocked
+4. **Look for a message** about Launchpad Plus being blocked
 5. **Click "Open Anyway"** if the button appears
 
 ### Verifying the Fix
@@ -66,17 +66,17 @@ Sometimes the "Open Anyway" button appears after the first attempt:
 After applying any solution, verify it worked:
 
 1. Close Terminal and any open apps
-2. Double-click LaunchpadPlus from Applications
+2. Double-click Launchpad Plus from Applications
 3. The app should launch without warnings
 
-### Why Isn't LaunchpadPlus Signed?
+### Why Isn't Launchpad Plus Signed?
 
 Code signing and notarization require:
 - An Apple Developer account ($99/year)
 - Complex build and distribution processes
 - Ongoing maintenance for certificate renewals
 
-As an open-source project, LaunchpadPlus prioritizes accessibility and transparency. All source code is available on GitHub for security review.
+As an open-source project, Launchpad Plus prioritizes accessibility and transparency. All source code is available on GitHub for security review.
 
 ### Is It Safe?
 
@@ -96,7 +96,7 @@ You can verify safety by:
 
 **Solutions:**
 - Verify apps are installed in `/Applications` or `/System/Applications`
-- Restart LaunchpadPlus to refresh app list
+- Restart Launchpad Plus to refresh app list
 - Check if app name matches what you're typing
 
 ## 📁 Folder Issues
@@ -125,21 +125,21 @@ You can verify safety by:
   ```bash
   defaults delete waikiki.program.Launchpad
   ```
-- Reinstall LaunchpadPlus
+- Reinstall Launchpad Plus
 
 ## 🖥️ Display Issues
 
 ### App Window Doesn't Fill Screen
 
 **Solutions:**
-- This is normal - LaunchpadPlus uses your screen's full resolution
+- This is normal - Launchpad Plus uses your screen's full resolution
 - Check display settings in System Settings > Displays
 - Try disconnecting/reconnecting external displays
 
 ### Wrong Screen on Multi-Monitor Setup
 
 **Solutions:**
-- LaunchpadPlus appears on the screen with the active window
+- Launchpad Plus appears on the screen with the active window
 - Click on the target screen before launching
 - Configure in System Settings > Displays > Arrangement
 
@@ -151,7 +151,7 @@ If none of these solutions work:
 2. **Search existing issues** for similar problems
 3. **Create a new issue** with:
    - macOS version (About This Mac)
-   - LaunchpadPlus version
+   - Launchpad Plus version
    - Detailed description of the problem
    - Steps to reproduce
    - Screenshots if applicable
@@ -161,30 +161,30 @@ If none of these solutions work:
 ### Reset All Settings
 
 ```bash
-# Remove all LaunchpadPlus preferences
+# Remove all Launchpad Plus preferences
 defaults delete waikiki.program.Launchpad
 
 # Remove quarantine from app
-xattr -cr /Applications/LaunchpadPlus.app
+xattr -cr /Applications/Launchpad*Plus.app
 
-# Restart LaunchpadPlus
+# Restart Launchpad Plus
 ```
 
 ### Check App Permissions
 
 ```bash
 # View current attributes
-xattr -l /Applications/LaunchpadPlus.app
+xattr -l /Applications/Launchpad*Plus.app
 
 # List permissions
-ls -la@ /Applications/LaunchpadPlus.app
+ls -la@ /Applications/Launchpad*Plus.app
 ```
 
 ### Enable Debug Mode
 
-LaunchpadPlus doesn't currently have a debug mode, but you can:
+Launchpad Plus doesn't currently have a debug mode, but you can:
 1. Build from source with debugging enabled
-2. Monitor Console.app for LaunchpadPlus logs
+2. Monitor Console.app for Launchpad Plus logs
 3. Check crash reports in `~/Library/Logs/DiagnosticReports`
 
 ## 📚 Additional Resources

@@ -27,13 +27,13 @@ jobs:
     - name: Show Xcode version
       run: xcodebuild -version
       
-    - name: Build LaunchpadPlus (Universal Binary)
+    - name: Build Launchpad Plus (Universal Binary)
       run: |
         ARCHS="arm64 x86_64" ./build.sh
-        lipo -info LaunchpadPlus.app/Contents/MacOS/LaunchpadPlus
+        lipo -info "Launchpad Plus.app/Contents/MacOS/LaunchpadPlus"
     
     - name: Create ZIP archive
-      run: ditto -c -k --keepParent LaunchpadPlus.app LaunchpadPlus.app.zip
+      run: ditto -c -k --keepParent "Launchpad Plus.app" LaunchpadPlus.app.zip
     
     - name: Calculate checksums
       run: |
@@ -66,12 +66,12 @@ jobs:
           
           1. Download `LaunchpadPlus.app.zip`
           2. Unzip the file
-          3. Move `LaunchpadPlus.app` to `/Applications`
+          3. Move `Launchpad Plus.app` to `/Applications`
           4. Open Terminal and run:
              ```bash
-             xattr -cr /Applications/LaunchpadPlus.app
+             xattr -cr "/Applications/Launchpad Plus.app"
              ```
-          5. Launch LaunchpadPlus
+          5. Launch Launchpad Plus
           
           See our [Troubleshooting Guide](https://github.com/kristof12345/Launchpad/blob/main/TROUBLESHOOTING.md) for more details.
           
@@ -105,14 +105,14 @@ jobs:
         p12-file-base64: ${{ secrets.CERTIFICATES_P12 }}
         p12-password: ${{ secrets.CERTIFICATES_PASSWORD }}
     
-    - name: Build LaunchpadPlus (Signed Universal Binary)
+    - name: Build Launchpad Plus (Signed Universal Binary)
       run: ARCHS="arm64 x86_64" SIGN_IDENTITY="${{ secrets.CODE_SIGN_IDENTITY }}" ./build.sh
     
     - name: Notarize (if credentials available)
       if: ${{ env.APPLE_ID != '' }}
       run: |
         # Submit for notarization
-        ditto -c -k --keepParent LaunchpadPlus.app LaunchpadPlus-notarize.zip
+        ditto -c -k --keepParent "Launchpad Plus.app" LaunchpadPlus-notarize.zip
         xcrun notarytool submit LaunchpadPlus-notarize.zip \
           --apple-id "$APPLE_ID" \
           --team-id "${{ secrets.DEVELOPMENT_TEAM }}" \
@@ -120,10 +120,10 @@ jobs:
           --wait
         
         # Staple the ticket
-        xcrun stapler staple LaunchpadPlus.app
+        xcrun stapler staple "Launchpad Plus.app"
     
     - name: Create ZIP archive
-      run: ditto -c -k --keepParent LaunchpadPlus.app LaunchpadPlus-signed.zip
+      run: ditto -c -k --keepParent "Launchpad Plus.app" LaunchpadPlus-signed.zip
     
     - name: Calculate checksums
       run: |
@@ -156,8 +156,8 @@ jobs:
           
           1. Download `LaunchpadPlus-signed.zip`
           2. Unzip the file
-          3. Move `LaunchpadPlus.app` to `/Applications`
-          4. Launch LaunchpadPlus
+          3. Move `Launchpad Plus.app` to `/Applications`
+          4. Launch Launchpad Plus
           
           ### Verification
           
@@ -165,8 +165,8 @@ jobs:
           
           To verify the signature:
           ```bash
-          codesign -dvv /Applications/LaunchpadPlus.app
-          spctl -a -vv /Applications/LaunchpadPlus.app
+          codesign -dvv "/Applications/Launchpad Plus.app"
+          spctl -a -vv "/Applications/Launchpad Plus.app"
           ```
           
           ## What's Changed

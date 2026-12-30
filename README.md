@@ -1,4 +1,4 @@
-# 🚀 LaunchpadPlus
+# 🚀 Launchpad Plus
 
 [![Build](https://github.com/kristof12345/Launchpad/actions/workflows/build.yml/badge.svg)](https://github.com/kristof12345/Launchpad/actions/workflows/build.yml)
 [![macOS](https://img.shields.io/badge/macOS-15.6+-blue.svg)](https://www.apple.com/macos/)
@@ -10,7 +10,7 @@ If you like this project and want to support further development:
 
 <a href="https://www.buymeacoffee.com/Waikiki.com" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" style="height: 60px !important;width: 217px !important;" ></a>
 
-**[📥 Download Launchpad v3.3](https://github.com/kristof12345/Launchpad/releases/download/v3.3/LaunchpadPlus.app.zip)**
+**[📥 Download Launchpad Plus v3.3](https://github.com/kristof12345/Launchpad/releases/download/v3.3/LaunchpadPlus.app.zip)**
 
 **macOS Security Warning?** If macOS blocks the app, see our **[Quick Fix Guide](QUICKFIX.md)**.
 
@@ -121,12 +121,12 @@ If you like this project and want to support further development:
 
 1. **Download** the latest release from [GitHub Releases](https://github.com/kristof12345/Launchpad/releases)
 2. **Unzip** the downloaded file
-3. **Move** LaunchpadPlus.app to your Applications folder
+3. **Move** Launchpad Plus to your Applications folder
 4. **Remove quarantine** (required for unsigned apps):
    ```bash
-   xattr -cr /Applications/LaunchpadPlus.app
+   xattr -cr /Applications/Launchpad*Plus.app
    ```
-5. **Launch** LaunchpadPlus from Applications
+5. **Launch** Launchpad Plus from Applications
 
 > **Having trouble?** Check the [🛠️ Troubleshooting Guide](TROUBLESHOOTING.md#-macos-security--gatekeeper-issues) for detailed instructions.
 
@@ -171,10 +171,10 @@ Create a keyboard shortcut using BetterTouchTool or similar:
 
 ```bash
 ./build.sh
-open LaunchpadPlus.app
+open "Launchpad Plus.app"
 ```
 
-`build.sh` compiles all Swift sources in `Launchpad/` with `swiftc -O` (Swift 6 language mode), compiles the light/dark app icon from `Launchpad/AppIcon.icon`, bundles `Resources/Info.plist` and the localizations, signs the app in a clean staging directory, then copies `LaunchpadPlus.app` into the project root. It requires Xcode 26 or later. The app version is set in `Resources/Info.plist`.
+`build.sh` compiles all Swift sources in `Launchpad/` with `swiftc -O` (Swift 6 language mode), compiles the light/dark app icon from `Launchpad/AppIcon.icon`, bundles `Resources/Info.plist` and the localizations, signs the app in a clean staging directory, then copies `Launchpad Plus.app` into the project root. It requires Xcode 26 or later. The app version is set in `Resources/Info.plist`.
 
 By default the app is built for the current Mac and signed ad-hoc. Both can be overridden:
 

@@ -1,24 +1,24 @@
 # Quick Fix for macOS Security Warning
 
-If macOS says LaunchpadPlus is "malware" or won't open, follow these steps:
+If macOS says Launchpad Plus is "malware" or won't open, follow these steps:
 
 ## ✅ Quick Solution
 
-1. **Download** LaunchpadPlus from [GitHub Releases](https://github.com/kristof12345/Launchpad/releases)
-2. **Move** LaunchpadPlus.app to your `/Applications` folder
+1. **Download** Launchpad Plus from [GitHub Releases](https://github.com/kristof12345/Launchpad/releases)
+2. **Move** Launchpad Plus to your `/Applications` folder
 3. **Open Terminal** (Applications > Utilities > Terminal)
 4. **Paste this commands** and press Enter:
    ```bash
-   codesign --force --deep -s - /Applications/LaunchpadPlus.app
-   xattr -cr /Applications/LaunchpadPlus.app
+   codesign --force --deep -s - /Applications/Launchpad*Plus.app
+   xattr -cr /Applications/Launchpad*Plus.app
    ```
-5. **Launch** LaunchpadPlus from Applications
+5. **Launch** Launchpad Plus from Applications
 
-That's it! LaunchpadPlus will now open normally.
+That's it! Launchpad Plus will now open normally.
 
 ## 🛡️ Is This Safe?
 
-**Yes!** LaunchpadPlus is open-source software. You can:
+**Yes!** Launchpad Plus is open-source software. You can:
 - View all source code on [GitHub](https://github.com/kristof12345/Launchpad)
 - Build it yourself from source
 - Review community feedback and security reports
