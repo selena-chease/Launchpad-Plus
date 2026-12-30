@@ -276,8 +276,6 @@ final class AppManagerOpenCountTests: BaseTestCase {
       // Clear and reload
       appManager.pages = [[]]
       
-      // Mock apps for loading
-      let mockApps = [app]
       let savedData = UserDefaults.standard.array(forKey: gridItemsKey) as? [[String: Any]]
       XCTAssertNotNil(savedData, "Saved data should exist")
       

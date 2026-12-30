@@ -158,7 +158,7 @@ final class BackgroundSettingsTests: XCTestCase {
       settingsManager.saveSettings(newSettings: settings)
 
       // Reset to defaults
-      settingsManager.resetToDefaults()
+      _ = settingsManager.resetToDefaults()
 
       // Verify reset
       XCTAssertEqual(settingsManager.settings.backgroundType, .default, "Background type should be reset to default")
