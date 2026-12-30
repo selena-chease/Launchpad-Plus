@@ -6,14 +6,14 @@ final class AppDelegateTests: XCTestCase {
     
     var appDelegate: AppDelegate!
     
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         appDelegate = AppDelegate()
     }
     
-    override func tearDown() {
+    override func tearDown() async throws {
         appDelegate = nil
-        super.tearDown()
+        try await super.tearDown()
     }
     
     // MARK: - Dock Icon Re-click Tests

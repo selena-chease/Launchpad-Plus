@@ -6,16 +6,16 @@ import Carbon.HIToolbox
 final class LauncherFeatureTests: BaseTestCase {
    private var folder: URL!
 
-   override func setUp() {
-      super.setUp()
+   override func setUp() async throws {
+      try await super.setUp()
       SettingsManager.shared.settings = LaunchpadSettings()
       folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
       try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
    }
 
-   override func tearDown() {
+   override func tearDown() async throws {
       try? FileManager.default.removeItem(at: folder)
-      super.tearDown()
+      try await super.tearDown()
    }
 
    // MARK: - Settings

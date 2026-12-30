@@ -8,8 +8,8 @@ final class CategoryManagerTests: XCTestCase {
    var categoryManager: CategoryManager!
    var mockUserDefaults: UserDefaults!
    
-   override func setUp() {
-      super.setUp()
+   override func setUp() async throws {
+      try await super.setUp()
       
       // Create a separate UserDefaults instance for testing
       mockUserDefaults = UserDefaults(suiteName: "test.launchpad.categorymanager")!
@@ -25,12 +25,12 @@ final class CategoryManagerTests: XCTestCase {
       categoryManager.clearAllCategories()
    }
    
-   override func tearDown() {
+   override func tearDown() async throws {
       // Clean up test data
       UserDefaults.standard.removeObject(forKey: "LaunchpadCategories")
       mockUserDefaults.removePersistentDomain(forName: "test.launchpad.categorymanager")
       categoryManager.clearAllCategories()
-      super.tearDown()
+      try await super.tearDown()
    }
    
    // MARK: - Initialization Tests

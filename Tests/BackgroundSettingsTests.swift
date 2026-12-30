@@ -6,8 +6,8 @@ final class BackgroundSettingsTests: XCTestCase {
 
    var settingsManager: SettingsManager!
 
-   override func setUp() {
-      super.setUp()
+   override func setUp() async throws {
+      try await super.setUp()
       settingsManager = SettingsManager.shared
 
       // Clear test data
@@ -15,10 +15,10 @@ final class BackgroundSettingsTests: XCTestCase {
       UserDefaults.standard.synchronize()
    }
 
-   override func tearDown() {
+   override func tearDown() async throws {
       UserDefaults.standard.removeObject(forKey: "LaunchpadSettings")
       UserDefaults.standard.synchronize()
-      super.tearDown()
+      try await super.tearDown()
    }
 
    // MARK: - Default Values Tests

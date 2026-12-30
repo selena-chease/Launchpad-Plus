@@ -7,7 +7,7 @@
 <p align="center">A full-screen app launcher for macOS with folders, categories, instant search and a layout you control.</p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/macOS-15.6%2B-1f1f24" alt="macOS 15.6 or later">
+  <img src="https://img.shields.io/badge/macOS-15%2B-1f1f24" alt="macOS 15 or later">
   <img src="https://img.shields.io/badge/Swift-6-f05138" alt="Written in Swift">
   <a href="https://buymeacoffee.com/waikiki.com"><img src="https://img.shields.io/badge/Support-Buy%20Me%20a%20Coffee-ffdd00" alt="Support this project on Buy Me a Coffee"></a>
 </p>
@@ -65,7 +65,7 @@ Some details can differ from the current version.
 
 ## Requirements
 
-- macOS 15.6 or later
+- macOS 15 or later
 - Xcode 26 or later, only to build from source
 
 ## Installation

@@ -7,7 +7,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 
-TARGET="$(uname -m)-apple-macosx15.6"
+TARGET="$(uname -m)-apple-macosx15.0"
 PLATFORM="$(xcrun --sdk macosx --show-sdk-platform-path)"
 BUNDLE="$STAGE/LaunchpadPlusTests.xctest"
 mkdir -p "$BUNDLE/Contents/MacOS"
@@ -25,7 +25,7 @@ xcrun --sdk macosx swiftc -Onone -enable-testing -parse-as-library -swift-versio
     -lsqlite3 "${sources[@]}" -o "$STAGE/libLaunchpadPlus.dylib"
 
 # 2. Test bundle
-xcrun --sdk macosx swiftc -Onone -parse-as-library -swift-version 5 \
+xcrun --sdk macosx swiftc -Onone -parse-as-library -swift-version 6 \
     -target "$TARGET" -module-name LaunchpadPlusTests \
     -I "$STAGE" -L "$STAGE" -lLaunchpadPlus \
     -F "$PLATFORM/Developer/Library/Frameworks" \

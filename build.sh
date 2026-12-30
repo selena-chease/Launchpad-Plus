@@ -9,7 +9,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP_NAME="Launchpad Plus"
 EXECUTABLE="LaunchpadPlus" # also the module name; must match Info.plist
-MIN_MACOS="15.6"
+MIN_MACOS="15.0"
 ARCHS="${ARCHS:-$(uname -m)}"
 SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 SOURCE_DIR="${SCRIPT_DIR}/Launchpad"

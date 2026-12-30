@@ -8,8 +8,8 @@ final class AppManagerImportExportTests: XCTestCase {
     var appManager: AppManager!
     var testDirectory: URL!
     
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         appManager = AppManager.shared
         
         // Create a temporary directory for test files
@@ -23,12 +23,12 @@ final class AppManagerImportExportTests: XCTestCase {
         UserDefaults.standard.removeObject(forKey: "LaunchpadAppGridItems")
     }
     
-    override func tearDown() {
+    override func tearDown() async throws {
         // Clean up test files
         try? FileManager.default.removeItem(at: testDirectory)
         
         UserDefaults.standard.removeObject(forKey: "LaunchpadAppGridItems")
-        super.tearDown()
+        try await super.tearDown()
     }
     
     // MARK: - Export Tests

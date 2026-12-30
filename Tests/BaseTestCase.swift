@@ -14,15 +14,15 @@ class BaseTestCase: XCTestCase {
    let hiddenAppsKey = "LaunchpadHiddenApps"
    let settingsKey = "LaunchpadSettings"
    
-   override func setUp() {
-      super.setUp()
+   override func setUp() async throws {
+      try await super.setUp()
       appManager = AppManager.shared
       clearAllTestData()
    }
    
-   override func tearDown() {
+   override func tearDown() async throws {
       clearAllTestData()
-      super.tearDown()
+      try await super.tearDown()
    }
    
    /// Clears all test-related data from UserDefaults and resets manager state

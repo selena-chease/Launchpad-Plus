@@ -9,8 +9,8 @@ final class CustomLocationsTests: XCTestCase {
    var appManager: AppManager!
    var testDirectory: URL!
    
-   override func setUp() {
-      super.setUp()
+   override func setUp() async throws {
+      try await super.setUp()
       
       settingsManager = SettingsManager.shared
       appManager = AppManager.shared
@@ -30,13 +30,13 @@ final class CustomLocationsTests: XCTestCase {
       UserDefaults.standard.removeObject(forKey: "LaunchpadSettings")
    }
    
-   override func tearDown() {
+   override func tearDown() async throws {
       // Clean up test files and data
       try? FileManager.default.removeItem(at: testDirectory)
       UserDefaults.standard.removeObject(forKey: "LaunchpadAppGridItems")
       UserDefaults.standard.removeObject(forKey: "LaunchpadSettings")
       settingsManager.settings = LaunchpadSettings()
-      super.tearDown()
+      try await super.tearDown()
    }
    
    // MARK: - Settings Model Tests
