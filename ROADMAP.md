@@ -84,7 +84,6 @@ Less visible work that makes the rest easier.
 - **Automated interface tests**: cover drag and drop, uninstall and Add to Dock, which so far need checking by hand
 - **Safer private interfaces**: detect when a macOS update breaks the pinch gesture, and say so in Settings instead of failing silently
 - **Layout file versions**: number the export format, so that older backups keep working as features are added
-- **README refresh**: update the download link, and drop the hot corner and gesture workarounds now that both are built in
 
 ## Principles
 
