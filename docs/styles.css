@@ -1023,8 +1023,8 @@ body {
 .pricing-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 2rem;
-  max-width: 420px;
+  gap: 3rem;
+  max-width: 840px;
   margin: 0 auto;
 }
 
@@ -1035,6 +1035,12 @@ body {
   box-shadow: var(--shadow);
   transition: var(--transition);
   position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.pricing-card .btn-block {
+  margin-top: auto;
 }
 
 .pricing-card.featured {
@@ -1052,7 +1058,10 @@ body {
 }
 
 .pricing-badge {
-  display: inline-block;
+  position: absolute;
+  top: -1rem;
+  left: 50%;
+  transform: translateX(-50%);
   background: var(--primary);
   color: white;
   padding: 0.25rem 0.75rem;
@@ -1075,6 +1084,11 @@ body {
   margin-bottom: 0.5rem;
 }
 
+.pricing-currency {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
 .pricing-description {
   color: var(--gray-600);
   margin-bottom: 2rem;
@@ -1088,6 +1102,57 @@ body {
 .pricing-features li {
   padding: 0.5rem 0;
   color: var(--gray-700);
+}
+
+.pricing-features a,
+.more-apps .section-subtitle a {
+  color: var(--primary);
+}
+
+/* More Apps Section */
+.more-apps {
+  padding: 30px 0 60px;
+}
+
+.app-link-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 2rem;
+}
+
+.app-link-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2rem 1.5rem;
+  border-radius: var(--border-radius);
+  background: white;
+  box-shadow: var(--shadow);
+  color: inherit;
+  text-align: center;
+  text-decoration: none;
+  transition: var(--transition);
+}
+
+.app-link-card:hover {
+  transform: translateY(-5px);
+  box-shadow: var(--shadow-lg);
+}
+
+.app-link-card h3 {
+  margin: 1rem 0 0.5rem;
+  font-size: 1.25rem;
+}
+
+.app-link-card p {
+  margin-bottom: 1rem;
+  color: var(--gray-600);
+}
+
+.app-link-more {
+  margin-top: auto;
+  color: var(--primary);
+  font-weight: 600;
 }
 
 /* Download Section */
@@ -1673,6 +1738,22 @@ kbd {
 
   .section-title {
     font-size: 2rem;
+  }
+}
+
+/* The full menu doesn't fit next to the logo on small tablets */
+@media (min-width: 769px) and (max-width: 960px) {
+  .nav-links a[href="#whats-new"],
+  .nav-links a[target="_blank"] {
+    display: none;
+  }
+
+  .nav-links {
+    gap: 1rem;
+  }
+
+  .nav-links a {
+    white-space: nowrap;
   }
 }
 
