@@ -1,7 +1,7 @@
-# Launchpad License Agreement
+# Launchpad Plus License Agreement
 
 **Version 1.0**  
-**Last Updated: October 14, 2025**
+**Last Updated: December 30, 2026**
 
 Copyright (c) 2025 Kristóf Papp. All rights reserved.
 
@@ -9,7 +9,7 @@ Copyright (c) 2025 Kristóf Papp. All rights reserved.
 
 ## License Summary
 
-This license allows you to use Launchpad freely for **development and testing purposes**. Personal and commercial use requires financial support through the purchase of a license key. Redistribution and resale of the software are strictly prohibited without explicit written consent from the developer.
+This license allows you to use Launchpad Plus freely for **development and testing purposes**. Personal and commercial use requires financial support through the purchase of a license key. Redistribution and resale of the software are strictly prohibited without explicit written consent from the developer.
 
 ---
 
@@ -17,7 +17,7 @@ This license allows you to use Launchpad freely for **development and testing pu
 
 ### 1. Definitions
 
-- **"Software"** refers to Launchpad, including all source code, compiled binaries, documentation, and associated files.
+- **"Software"** refers to Launchpad Plus, including all source code, compiled binaries, documentation, and associated files.
 - **"Developer"** refers to Kristóf Papp, the creator and copyright holder of the Software.
 - **"You"** or **"Licensee"** refers to any individual or organization using the Software.
 - **"Development and Testing"** refers to non-production use for evaluation, modification, testing, and educational purposes.
@@ -61,7 +61,7 @@ You are **NOT** permitted to:
 
 To obtain a license for personal or commercial use:
 
-- Visit the official website: [https://kristof12345.github.io/Launchpad/](https://kristof12345.github.io/Launchpad/)
+- Visit the official website: [https://selena-chease.github.io/Launchpad-Plus/](https://selena-chease.github.io/Launchpad-Plus/)
 - License fees are determined by the Developer and may vary based on use case (personal vs. commercial).
 
 ### 5. Ownership and Intellectual Property
@@ -97,8 +97,8 @@ This license constitutes the entire agreement between you and the Developer rega
 For licensing inquiries, support, or questions regarding this license, please contact:
 
 **Developer**: Kristóf Papp  
-**Website**: [https://kristof12345.github.io/Launchpad/](https://kristof12345.github.io/Launchpad/)  
-**GitHub**: [https://github.com/kristof12345/Launchpad](https://github.com/kristof12345/Launchpad)
+**Website**: [https://selena-chease.github.io/Launchpad-Plus/](https://selena-chease.github.io/Launchpad-Plus/)  
+**GitHub**: [https://github.com/selena-chease/Launchpad-Plus](https://github.com/selena-chease/Launchpad-Plus)
 
 ---
 
