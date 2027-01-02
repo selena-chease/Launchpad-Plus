@@ -42,7 +42,7 @@
 "features" = "Funkciók";
 
 // MARK: - Layout Settings
-"layout" = "Megjelenés";
+"layout" = "Elrendezés";
 "columns" = "Oszlopok";
 "rows" = "Sorok";
 "icon_size" = "Ikon méret";
@@ -141,6 +141,19 @@
 "add_location_help" = "Hely hozzáadása";
 "invalid_location" = "Érvénytelen hely";
 // MARK: - Background Settings
+"appearance" = "Megjelenés";
+"color" = "Szín";
+"accent_color" = "Kiemelőszín";
+"accent_follows_system" = "A macOS kiemelőszínét követi";
+"accent_hint" = "Kiemeli a gombokat, csúszkákat és a kijelölt ikonokat";
+"system_color" = "Rendszerszín";
+"app_icon" = "Alkalmazásikon";
+"icon_light" = "Világos";
+"icon_dark" = "Sötét";
+"icon_midnight" = "Éjfél";
+"icon_sunset" = "Naplemente";
+"icon_emerald" = "Smaragd";
+"icon_rocket" = "Rakéta";
 "background" = "Háttér";
 "background_type" = "Háttér típusa";
 "background_default" = "Elmosódás";

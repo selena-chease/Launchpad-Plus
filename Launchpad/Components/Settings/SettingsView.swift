@@ -1,14 +1,14 @@
 import SwiftUI
 
 enum SettingsTab: SettingsPage {
-   case layout, features, launching, background, actions, hiddenApps, categories, locations, activation, support
+   case layout, features, launching, appearance, actions, hiddenApps, categories, locations, activation, support
 
    var symbol: String {
       switch self {
       case .layout: return "square.grid.3x3.fill"
       case .features: return "sparkles"
       case .launching: return "cursorarrow.motionlines"
-      case .background: return "photo.fill"
+      case .appearance: return "paintbrush.fill"
       case .actions: return "bolt.fill"
       case .hiddenApps: return "eye.slash.fill"
       case .categories: return "tag.fill"
@@ -23,7 +23,7 @@ enum SettingsTab: SettingsPage {
       case .layout, .activation: return SettingsStyle.accent
       case .features, .categories: return SettingsStyle.teal
       case .launching, .locations: return SettingsStyle.blue
-      case .background: return SettingsStyle.pink
+      case .appearance: return SettingsStyle.pink
       case .actions: return SettingsStyle.orange
       case .hiddenApps: return SettingsStyle.green
       case .support: return SettingsStyle.red
@@ -35,7 +35,7 @@ enum SettingsTab: SettingsPage {
       case .layout: return L10n.layout
       case .features: return L10n.features
       case .launching: return L10n.launching
-      case .background: return L10n.background
+      case .appearance: return L10n.appearance
       case .actions: return L10n.actions
       case .hiddenApps: return L10n.hiddenApps
       case .categories: return L10n.categories
@@ -68,7 +68,7 @@ struct SettingsView: View {
          SettingsShell(
             appName: "Launchpad Plus",
             subtitle: L10n.settingsTitle,
-            icon: NSApp.applicationIconImage,
+            icon: settings.appIcon.image(px: 128) ?? NSApp.applicationIconImage,
             selection: $selectedTab,
             isEnabled: { $0 == .activation || $0 == .support || settings.isActivated },
             close: (L10n.cancel, onDismiss),
@@ -78,7 +78,7 @@ struct SettingsView: View {
             case .layout: LayoutSettings(settings: $settings)
             case .features: FeaturesSettings(settings: $settings)
             case .launching: LaunchSettings(settings: $settings)
-            case .background: BackgroundSettings(settings: $settings)
+            case .appearance: AppearanceSettings(settings: $settings)
             case .actions: ActionsSettings()
             case .hiddenApps: HiddenAppsSettings()
             case .categories: CategorySettings()
@@ -96,6 +96,9 @@ struct SettingsView: View {
                .shadow(color: .black.opacity(0.3), radius: 20, x: 0, y: 10)
          )
       }
+      // Shows the color while choosing it. Without Apply the saved one comes back.
+      .onChange(of: settings.accentColor) { _, color in AccentColor.shared.custom = AccentColor.hex(from: color) }
+      .onDisappear { AccentColor.shared.custom = AccentColor.hex(from: settingsManager.settings.accentColor) }
       .alert(L10n.resetToDefaults, isPresented: $showResetConfirmation) {
          Button(L10n.cancel, role: .cancel) {}
          Button(L10n.resetToDefaults, role: .destructive, action: reset)

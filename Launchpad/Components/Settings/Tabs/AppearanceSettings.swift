@@ -1,10 +1,26 @@
 import SwiftUI
 import AppKit
 
-struct BackgroundSettings: View {
+struct AppearanceSettings: View {
    @Binding var settings: LaunchpadSettings
 
    var body: some View {
+      SettingsCard(L10n.color) {
+         SettingsAccentPicker(
+            title: L10n.accentColor,
+            subtitle: settings.accentColor == nil ? L10n.accentFollowsSystem : L10n.accentHint,
+            systemName: L10n.systemColor,
+            selection: Binding(
+               get: { AccentColor.hex(from: settings.accentColor) },
+               set: { settings.accentColor = $0.map { AccentColor.text($0) } }
+            )
+         )
+      }
+
+      SettingsCard(L10n.appIcon) {
+         SettingsIconPicker(selection: $settings.appIcon)
+      }
+
       SettingsCard(L10n.background) {
          SettingsPicker(L10n.backgroundType, selection: $settings.backgroundType) {
             Text(L10n.backgroundDefault).tag(BackgroundType.default)

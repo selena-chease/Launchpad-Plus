@@ -157,6 +157,19 @@ struct L10n {
    static let unhideAllApps = "unhide_all_apps".localized
    
    // MARK: - Background Settings
+   static let appearance = "appearance".localized
+   static let color = "color".localized
+   static let accentColor = "accent_color".localized
+   static let accentFollowsSystem = "accent_follows_system".localized
+   static let accentHint = "accent_hint".localized
+   static let systemColor = "system_color".localized
+   static let appIcon = "app_icon".localized
+   static let iconLight = "icon_light".localized
+   static let iconDark = "icon_dark".localized
+   static let iconMidnight = "icon_midnight".localized
+   static let iconSunset = "icon_sunset".localized
+   static let iconEmerald = "icon_emerald".localized
+   static let iconRocket = "icon_rocket".localized
    static let background = "background".localized
    static let backgroundType = "background_type".localized
    static let backgroundDefault = "background_default".localized

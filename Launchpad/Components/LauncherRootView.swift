@@ -27,6 +27,7 @@ struct LauncherRootView: View {
       .background(BackgroundView(settings: settings, openings: state.openings))
       .ignoresSafeArea()
       .modifier(LauncherDialogs(state: state))
+      .modifier(AccentTint())
    }
 }
 

@@ -1,4 +1,5 @@
 import AppKit
+import Observation
 import SwiftUI
 
 // The look of the Settings window, modelled on Finder Plus. Launchpad Plus, AirPlay Plus and
@@ -14,6 +15,8 @@ enum SettingsStyle {
         })
     }
 
+    static func color(_ hex: UInt32) -> Color { dynamic(light: hex, dark: hex) }
+
     static let window = dynamic(light: 0xFFFFFF, dark: 0x1E1E1E)
     static let sidebar = dynamic(light: 0xF2F2F2, dark: 0x262626)
     static let card = dynamic(light: 0xFFFFFF, dark: 0x2A2A2A)
@@ -28,7 +31,10 @@ enum SettingsStyle {
     static let orangeText = dynamic(light: 0x995F06, dark: 0xFF9F0A)
     static let redText = dynamic(light: 0xC2342C, dark: 0xFF7269)
 
-    static let accent = dynamic(light: 0x7C6AF2, dark: 0x7C6AF2)
+    @MainActor static var accent: Color { color(AccentColor.shared.hex) }
+    /// Text and symbols on the accent: white, unless the accent is too light for it.
+    @MainActor static var onAccent: Color { AccentColor.isLight(AccentColor.shared.hex) ? color(0x18181D) : .white }
+
     static let green = dynamic(light: 0x30D158, dark: 0x30D158)
     static let yellow = dynamic(light: 0xFFD60A, dark: 0xFFD60A)
     static let orange = dynamic(light: 0xFF9F0A, dark: 0xFF9F0A)
@@ -38,10 +44,143 @@ enum SettingsStyle {
     static let teal = dynamic(light: 0x64D2FF, dark: 0x64D2FF)
 }
 
+/// The accent color: the one of macOS, unless another one was chosen.
+@MainActor @Observable final class AccentColor {
+    static let shared = AccentColor()
+    /// The purple of Finder Plus and the other ready-made colors, as 0xRRGGBB.
+    static let presets: [UInt32] = [0x7C6AF2, 0x0A84FF, 0x30A46C, 0xE5484D, 0xF5A524, 0xD946A8]
+
+    /// Nil follows macOS.
+    var custom: UInt32?
+    private(set) var system = AccentColor.systemHex
+    var hex: UInt32 { custom ?? system }
+
+    private init() {
+        NotificationCenter.default.addObserver(forName: NSColor.systemColorsDidChangeNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { AccentColor.shared.system = AccentColor.systemHex }
+        }
+    }
+
+    private static var systemHex: UInt32 { hex(of: .controlAccentColor) ?? 0x0A84FF }
+
+    nonisolated static func hex(of color: NSColor) -> UInt32? {
+        guard let rgb = color.usingColorSpace(.sRGB) else { return nil }
+        func byte(_ value: CGFloat) -> UInt32 { UInt32((min(max(value, 0), 1) * 255).rounded()) }
+        return byte(rgb.redComponent) << 16 | byte(rgb.greenComponent) << 8 | byte(rgb.blueComponent)
+    }
+
+    /// The color as it is saved, such as "7C6AF2". Nothing, or text that isn't a color, follows macOS.
+    nonisolated static func hex(from text: String?) -> UInt32? {
+        guard let text, text.count == 6 else { return nil }
+        return UInt32(text, radix: 16)
+    }
+    nonisolated static func text(_ hex: UInt32?) -> String { hex.map { String(format: "%06X", $0) } ?? "" }
+
+    /// Whether white is hard to read on it: a contrast below 3, as WCAG measures it.
+    nonisolated static func isLight(_ hex: UInt32) -> Bool {
+        func linear(_ byte: UInt32) -> Double {
+            let value = Double(byte & 0xFF) / 255
+            return value <= 0.03928 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        let luminance = 0.2126 * linear(hex >> 16) + 0.7152 * linear(hex >> 8) + 0.0722 * linear(hex)
+        return 1.05 / (luminance + 0.05) < 3
+    }
+}
+
+/// Gives the controls of a window the accent color, also when it changes.
+struct AccentTint: ViewModifier {
+    func body(content: Content) -> some View { content.tint(SettingsStyle.accent) }
+}
+
+/// An icon to choose for the app. The usual one comes with the app and is the first.
+protocol AppIconChoice: CaseIterable, Hashable where AllCases: RandomAccessCollection {
+    @MainActor var title: String { get }
+    func image(px: Int) -> NSImage?
+}
+
+/// Draws app icons and puts them on the app.
+enum AppIconArt {
+    static func color(_ hex: Int, _ alpha: CGFloat = 1) -> NSColor {
+        NSColor(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
+    }
+
+    /// `draw` works in a space of 1024 by 1024 points, whatever the size of the bitmap.
+    static func bitmap(px: Int, _ draw: () -> Void) -> NSBitmapImageRep? {
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                                         isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+              let context = NSGraphicsContext(bitmapImageRep: rep) else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = context
+        context.cgContext.scaleBy(x: CGFloat(px) / 1024, y: CGFloat(px) / 1024)
+        draw()
+        return rep
+    }
+
+    static func image(px: Int, _ draw: () -> Void) -> NSImage? {
+        guard let rep = bitmap(px: px, draw) else { return nil }
+        let image = NSImage(size: NSSize(width: px, height: px))
+        image.addRepresentation(rep)
+        return image
+    }
+
+    /// Every size macOS stores for a file's icon. It reports a fault for each one it has to make up itself.
+    private static func allSizes(_ draw: () -> Void) -> NSImage {
+        let image = NSImage(size: NSSize(width: 512, height: 512))
+        for size in [16, 32, 128, 256, 512] {
+            for scale in [1, 2] {
+                guard let rep = bitmap(px: size * scale, draw) else { continue }
+                rep.size = NSSize(width: size, height: size)
+                image.addRepresentation(rep)
+            }
+        }
+        return image
+    }
+
+    /// The rounded square behind every icon, with its shadow.
+    static func background(_ top: NSColor, _ bottom: NSColor) {
+        let shape = NSBezierPath(roundedRect: NSRect(x: 100, y: 100, width: 824, height: 824), xRadius: 188, yRadius: 188)
+        shadow(0.28, y: -18, blur: 36) { bottom.setFill(); shape.fill() }
+        NSGradient(colors: [top, bottom])?.draw(in: shape, angle: -90)
+    }
+
+    static func shadow(_ alpha: CGFloat, y: CGFloat, blur: CGFloat, _ body: () -> Void) {
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        // Shadows ignore the scale of the context.
+        let scale = NSGraphicsContext.current?.cgContext.ctm.a ?? 1
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor.black.withAlphaComponent(alpha)
+        shadow.shadowOffset = NSSize(width: 0, height: y * scale)
+        shadow.shadowBlurRadius = blur * scale
+        shadow.set()
+        body()
+    }
+
+    @MainActor private static var installed: String?
+
+    /// Shows an icon in the Dock and puts it on the app itself, so it stays after quitting. Nil restores the icon the app comes with.
+    /// An update replaces the app and the icon on it, so this is also called when the app starts.
+    @MainActor static func install(_ name: String, _ draw: (() -> Void)?, defaults: UserDefaults) {
+        guard name != installed else { return }
+        installed = name
+        let image = draw.map(allSizes)
+        let bundle = Bundle.main.bundleURL
+        if bundle.pathExtension.lowercased() == "app" {
+            let key = "bundleIcon", wanted = name + "|" + bundle.path
+            let exists = FileManager.default.fileExists(atPath: bundle.appendingPathComponent("Icon\r").path)
+            // This fails harmlessly where the app can't be changed; the Dock icon still does.
+            if image == nil ? exists : !exists || defaults.string(forKey: key) != wanted,
+               NSWorkspace.shared.setIcon(image, forFile: bundle.path) { defaults.set(wanted, forKey: key) }
+        }
+        NSApp?.applicationIconImage = image
+    }
+}
+
 protocol SettingsPage: Hashable, CaseIterable where AllCases: RandomAccessCollection {
     var title: String { get }
     var symbol: String { get }
-    var tint: Color { get }
+    @MainActor var tint: Color { get }
 }
 
 /// The sidebar with the pages, and the chosen page next to it.
@@ -118,12 +257,12 @@ struct SettingsShell<Page: SettingsPage, Content: View>: View {
             HStack(spacing: 9) {
                 Image(systemName: page.symbol)
                     .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(active ? .white : page.tint)
+                    .foregroundStyle(active ? SettingsStyle.onAccent : page.tint)
                     .frame(width: 24, height: 24)
-                    .background(active ? .white.opacity(0.22) : page.tint.opacity(0.18), in: RoundedRectangle(cornerRadius: 6))
+                    .background(active ? SettingsStyle.onAccent.opacity(0.22) : page.tint.opacity(0.18), in: RoundedRectangle(cornerRadius: 6))
                 Text(verbatim: page.title)
                     .font(.system(size: 13, weight: active ? .semibold : .regular))
-                    .foregroundStyle(active ? .white : SettingsStyle.text)
+                    .foregroundStyle(active ? SettingsStyle.onAccent : SettingsStyle.text)
                     .lineLimit(2).minimumScaleFactor(0.9)
                 Spacer(minLength: 0)
             }
@@ -345,6 +484,95 @@ struct SettingsSlider: View {
                 .frame(width: 42, alignment: .trailing)
                 .accessibilityHidden(true)
         }
+    }
+}
+
+/// The accent color. The first choice follows macOS, and the last opens the color panel.
+struct SettingsAccentPicker: View {
+    let title: String
+    let subtitle: String
+    let systemName: String
+    /// Nil follows macOS.
+    @Binding var selection: UInt32?
+
+    var body: some View {
+        SettingsRow(title, subtitle: subtitle) {
+            HStack(spacing: 8) {
+                swatch(nil)
+                ForEach(AccentColor.presets, id: \.self) { swatch($0) }
+                ColorPicker(title, selection: Binding(
+                    get: { SettingsStyle.color(selection ?? AccentColor.shared.system) },
+                    set: { if let hex = AccentColor.hex(of: NSColor($0)) { selection = hex } }
+                ), supportsOpacity: false)
+                .labelsHidden()
+            }
+        }
+    }
+
+    private func swatch(_ hex: UInt32?) -> some View {
+        let color = hex ?? AccentColor.shared.system
+        let name = hex == nil ? systemName : "#" + AccentColor.text(color)
+        return Button { selection = hex } label: {
+            Circle()
+                .fill(SettingsStyle.color(color))
+                .frame(width: 20, height: 20)
+                .overlay {
+                    if hex == nil {
+                        Image(systemName: "gearshape.fill")
+                            .font(.system(size: 10))
+                            .foregroundStyle(AccentColor.isLight(color) ? SettingsStyle.color(0x18181D) : .white)
+                    }
+                }
+                .overlay(Circle().strokeBorder(selection == hex ? SettingsStyle.text : .clear, lineWidth: 2))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(name)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(selection == hex ? .isSelected : [])
+    }
+}
+
+/// The icons of the app, side by side.
+struct SettingsIconPicker<Icon: AppIconChoice>: View {
+    @Binding var selection: Icon
+    @State private var previews: [Icon: NSImage] = [:]
+
+    var body: some View {
+        // Rows of four, or of three if that leaves no gap at the end.
+        let columns = Icon.allCases.count % 4 != 0 && Icon.allCases.count % 3 == 0 ? 3 : 4
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns), spacing: 10) {
+            ForEach(Icon.allCases, id: \.self, content: button)
+        }
+        .onAppear {
+            guard previews.isEmpty else { return }
+            previews = Dictionary(uniqueKeysWithValues: Icon.allCases.compactMap { icon in icon.image(px: 128).map { (icon, $0) } })
+        }
+    }
+
+    private func button(_ icon: Icon) -> some View {
+        let isSelected = selection == icon
+        let shape = RoundedRectangle(cornerRadius: 10)
+        return Button { selection = icon } label: {
+            VStack(spacing: 6) {
+                Group {
+                    if let image = previews[icon] { Image(nsImage: image).resizable() } else { Color.clear }
+                }
+                .frame(width: 58, height: 58)
+                Text(verbatim: icon.title)
+                    .font(.system(size: 10.5, weight: isSelected ? .bold : .medium))
+                    .foregroundStyle(SettingsStyle.text)
+                    .lineLimit(1).minimumScaleFactor(0.75)
+            }
+            .padding(.vertical, 12)
+            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity)
+            .background(isSelected ? SettingsStyle.accent.opacity(0.2) : SettingsStyle.subtleFill.opacity(0.6), in: shape)
+            .overlay(shape.strokeBorder(isSelected ? SettingsStyle.accent : SettingsStyle.stroke, lineWidth: isSelected ? 2 : 1))
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

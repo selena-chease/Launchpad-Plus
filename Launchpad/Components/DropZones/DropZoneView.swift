@@ -12,13 +12,13 @@ struct DropZoneView: View {
 
    var body: some View {
       Rectangle()
-         .fill(isTargeted && isEnabled ? Color.accentColor.opacity(0.2 * transparency) : Color.clear)
+         .fill(isTargeted && isEnabled ? SettingsStyle.accent.opacity(0.2 * transparency) : Color.clear)
          .frame(width: LaunchpadConstants.dropZoneWidth)
          .overlay {
             if isTargeted && isEnabled {
                Image(systemName: isLeading ? "chevron.left" : "chevron.right")
                   .font(.system(size: 20, weight: .medium))
-                  .foregroundColor(.accentColor)
+                  .foregroundColor(SettingsStyle.accent)
             }
          }
          .onDrop(of: GridDrop.types, isTargeted: $isTargeted) { _ in

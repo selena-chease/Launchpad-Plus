@@ -55,6 +55,11 @@ struct LaunchpadSettings: Codable, Equatable {
    var closeOnEmptyClick = true
    var showHiddenInSearch = false
 
+   // MARK: - Color and Icon
+   /// Six hexadecimal digits, or nil to follow the accent color of macOS
+   var accentColor: String?
+   var appIcon: AppIcon = .automatic
+
    // MARK: - Ranges
    static let columnRange = 2...20
    static let rowRange = 2...15

@@ -38,7 +38,7 @@ struct AppGridItemView: View {
       .padding(4)
       .background(
          RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .fill(Color.accentColor.opacity(isSelected ? 0.35 : 0))
+            .fill(SettingsStyle.accent.opacity(isSelected ? 0.35 : 0))
       )
       .rotationEffect(.degrees(isJiggling ? LaunchpadConstants.jiggleRotation / 2 : 0))
       .animation(isEditMode ? LaunchpadConstants.jiggleAnimation : .default, value: isJiggling)

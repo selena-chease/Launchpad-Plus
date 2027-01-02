@@ -23,6 +23,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
    /// Applies everything outside of the launcher window's content
    static func applySettings() {
       let settings = SettingsManager.shared.settings
+      AccentColor.shared.custom = AccentColor.hex(from: settings.accentColor)
+      settings.appIcon.apply()
       LauncherWindowController.shared.applySettings()
       MenuController.shared.apply(settings)
       TriggerManager.shared.apply(settings)

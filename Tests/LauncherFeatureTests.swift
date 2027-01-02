@@ -20,6 +20,29 @@ final class LauncherFeatureTests: BaseTestCase {
 
    // MARK: - Settings
 
+   func testAccentColorAndIconAreSaved() throws {
+      XCTAssertNil(LaunchpadSettings().accentColor, "The system color is the default")
+      XCTAssertEqual(AppIcon.allCases.first, LaunchpadSettings().appIcon)
+      var settings = LaunchpadSettings()
+      settings.accentColor = "30A46C"
+      settings.appIcon = .rocket
+      let loaded = try LaunchpadSettings.decode(from: JSONEncoder().encode(settings))
+      XCTAssertEqual(AccentColor.hex(from: loaded.accentColor), 0x30A46C)
+      XCTAssertEqual(loaded.appIcon, .rocket)
+      let unknown = try LaunchpadSettings.decode(from: Data(#"{"columns": 9, "appIcon": "other"}"#.utf8))
+      XCTAssertEqual(unknown.appIcon, .automatic)
+      XCTAssertEqual(unknown.columns, 9)
+   }
+
+   func testAccentColorText() {
+      XCTAssertNil(AccentColor.hex(from: nil))
+      XCTAssertNil(AccentColor.hex(from: ""))
+      XCTAssertNil(AccentColor.hex(from: "purple"))
+      XCTAssertEqual(AccentColor.hex(from: AccentColor.text(0x0A84FF)), 0x0A84FF)
+      XCTAssertTrue(AccentColor.isLight(0xF5A524))
+      XCTAssertFalse(AccentColor.isLight(0x7C6AF2))
+   }
+
    func testSettingsOfOlderVersionsKeepTheirValues() throws {
       let old = #"{"columns":9,"productKey":"Plus+","customAppLocations":["/opt/apps"],"rows":6}"#
       let settings = try LaunchpadSettings.decode(from: Data(old.utf8))

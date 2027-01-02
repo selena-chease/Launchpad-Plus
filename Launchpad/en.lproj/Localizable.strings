@@ -141,6 +141,19 @@
 "add_location_help" = "Add this location";
 "invalid_location" = "Invalid Location";
 // MARK: - Background Settings
+"appearance" = "Appearance";
+"color" = "Color";
+"accent_color" = "Accent Color";
+"accent_follows_system" = "Follows the accent color of macOS";
+"accent_hint" = "Highlights buttons, sliders and selected icons";
+"system_color" = "System Color";
+"app_icon" = "App Icon";
+"icon_light" = "Light";
+"icon_dark" = "Dark";
+"icon_midnight" = "Midnight";
+"icon_sunset" = "Sunset";
+"icon_emerald" = "Emerald";
+"icon_rocket" = "Rocket";
 "background" = "Background";
 "background_type" = "Background Type";
 "background_default" = "Default (Blur)";
