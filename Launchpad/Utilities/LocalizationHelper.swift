@@ -20,7 +20,31 @@ struct L10n {
    static let ok = "ok".localized
 
    // MARK: - Settings View
-   static let launchpadSettings = "launchpad_settings".localized
+   static let settingsTitle = "settings_title".localized
+   static let support = "support".localized
+   static let supportGitHub = "support_github".localized
+   static let supportCoffee = "support_coffee".localized
+   static let grid = "grid".localized
+   static let gridSize = "grid_size".localized
+   static let folders = "folders".localized
+   static let columnsByRows = "columns_by_rows".localized
+   static let iconsAndNames = "icons_and_names".localized
+   static let windowAndMargin = "window_and_margin".localized
+   static let general = "general".localized
+   static let animationAndScrolling = "animation_and_scrolling".localized
+   static let keysAndGestures = "keys_and_gestures".localized
+   static let displayAndIcons = "display_and_icons".localized
+   static let permissionNeeded = "permission_needed".localized
+   static let customImage = "custom_image".localized
+   static let chooseButton = "choose_button".localized
+   static let addButton = "add_button".localized
+   static let exportButton = "export_button".localized
+   static let importButton = "import_button".localized
+   static let importAction = "import_action".localized
+   static let clearButton = "clear_button".localized
+   static let clearAllAppsHint = "clear_all_apps_hint".localized
+   static let refreshButton = "refresh_button".localized
+   static let removeLocation = "remove_location".localized
    static let resetToDefaults = "reset_to_defaults".localized
    static let resetMessage = "reset_message".localized
    static let automatic = "automatic".localized
@@ -32,10 +56,6 @@ struct L10n {
    static let layout = "layout".localized
    static let columns = "columns".localized
    static let rows = "rows".localized
-   static let folderColumns = "folder_columns".localized
-   static let folderRows = "folder_rows".localized
-   static let categoryColumns = "category_columns".localized
-   static let categoryRows = "category_rows".localized
    static let iconSize = "icon_size".localized
    static let margin = "margin".localized
    static let dropAnimationDelay = "drop_animation_delay".localized
@@ -102,17 +122,12 @@ struct L10n {
    static let categoryName = "category_name".localized
    static let allApps = "all_apps".localized
    
-   // MARK: - Numbers
-   static let number10 = "number_10".localized
-   static let number200 = "number_200".localized
-   static let time00s = "time_0_0s".localized
-   static let time30s = "time_3_0s".localized
-   
    // MARK: - Activation Settings
    static let activation = "activation".localized
    static let productKey = "product_key".localized
    static let enterProductKey = "enter_product_key".localized
    static let activate = "activate".localized
+   static let activationStatus = "activation_status".localized
    static let activated = "activated".localized
    static let notActivated = "not_activated".localized
    static let invalidProductKey = "invalid_product_key".localized
@@ -124,11 +139,9 @@ struct L10n {
    static let locations = "locations".localized
    static let locationsDescription = "locations_description".localized
    static let customLocations = "custom_locations".localized
-   static let customAppLocations = "custom_app_locations".localized
    static let noCustomLocations = "no_custom_locations".localized
    static let addLocation = "add_location".localized
    static let locationPlaceholder = "location_placeholder".localized
-   static let browseFolder = "browse_folder".localized
    static let invalidLocation = "invalid_location".localized
    static let locationDoesNotExist = "location_does_not_exist".localized
    static let locationNotDirectory = "location_not_directory".localized
@@ -150,8 +163,6 @@ struct L10n {
    static let backgroundWallpaper = "background_wallpaper".localized
    static let backgroundCustom = "background_custom".localized
    static let backgroundBlur = "background_blur".localized
-   static let customImagePath = "custom_image_path".localized
-   static let browseImage = "browse_image".localized
    static let selectImageMessage = "select_image_message".localized
    static let imageNotFound = "image_not_found".localized
 

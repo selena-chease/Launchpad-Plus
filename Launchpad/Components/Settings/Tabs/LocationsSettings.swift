@@ -10,81 +10,38 @@ struct LocationsSettings: View {
    @State private var customLocations: [String] = []
    
    var body: some View {
-      VStack(alignment: .leading, spacing: 20) {
-         VStack(alignment: .leading, spacing: 12) {
-            Text(L10n.customAppLocations)
-               .font(.headline)
-               .foregroundColor(.primary)
-            
-            Text(L10n.locationsDescription)
-               .font(.subheadline)
-               .foregroundColor(.secondary)
-            
-            Text(L10n.addLocation)
-               .font(.headline)
-               .foregroundColor(.primary)
-            
+      Group {
+         SettingsCard(L10n.addLocation) {
             HStack(spacing: 8) {
                TextField(L10n.locationPlaceholder, text: $newLocation)
                   .textFieldStyle(.roundedBorder)
-               
-               Button(action: selectFolder) {
-                  Image(systemName: "folder")
-               }
-               .buttonStyle(.bordered)
-               
-               Button(action: addLocation) {
-                  Image(systemName: "plus.circle.fill")
-               }
-               .buttonStyle(.borderedProminent)
-               .disabled(newLocation.isEmpty)
+                  .onSubmit(addLocation)
+               SettingsButton(L10n.chooseButton, action: selectFolder)
+               SettingsButton(L10n.addButton, action: addLocation)
+                  .disabled(newLocation.isEmpty)
             }
          }
-         
-         VStack(alignment: .leading, spacing: 12) {
-            Text(L10n.customLocations)
-               .font(.headline)
-               .foregroundColor(.primary)
-            
+         SettingsCard(L10n.customLocations) {
             if customLocations.isEmpty {
                Text(L10n.noCustomLocations)
-                  .font(.subheadline)
-                  .foregroundColor(.secondary)
-                  .italic()
-                  .padding(.vertical, 8)
-            } else {
-               ScrollView {
-                  VStack(spacing: 8) {
-                     ForEach(Array(customLocations.enumerated()), id: \.offset) { index, location in
-                        HStack {
-                           Image(systemName: "folder.fill")
-                              .foregroundColor(.blue)
-                           Text(location)
-                              .font(.body)
-                              .lineLimit(1)
-                              .truncationMode(.middle)
-                           Spacer()
-                           Button(action: {
-                              removeLocation(at: index)
-                           }) {
-                              Image(systemName: "trash")
-                                 .foregroundColor(.red)
-                           }
-                           .buttonStyle(.plain)
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(
-                           RoundedRectangle(cornerRadius: 6)
-                              .fill(Color.primary.opacity(0.05))
-                        )
-                     }
-                  }
+                  .font(.system(size: 13))
+                  .foregroundStyle(SettingsStyle.secondary)
+            }
+            ForEach(Array(customLocations.enumerated()), id: \.offset) { index, location in
+               HStack {
+                  Text(location)
+                     .font(.system(size: 13, weight: .medium))
+                     .foregroundStyle(SettingsStyle.text)
+                     .lineLimit(1)
+                     .truncationMode(.middle)
+                     .help(location)
+                  Spacer()
+                  SettingsIconButton(L10n.removeLocation, symbol: "trash", color: SettingsStyle.redText) { removeLocation(at: index) }
                }
             }
          }
+         SettingsFootnote(L10n.locationsDescription)
       }
-      .padding(.horizontal, 8)
       .onAppear {
          refreshLocations()
       }

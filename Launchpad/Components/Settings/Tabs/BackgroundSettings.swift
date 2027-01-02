@@ -3,75 +3,30 @@ import AppKit
 
 struct BackgroundSettings: View {
    @Binding var settings: LaunchpadSettings
-   @State private var showFileError = false
 
    var body: some View {
-      VStack(alignment: .leading, spacing: 20) {
-         VStack(alignment: .leading, spacing: 12) {
-            Text(L10n.backgroundType)
-               .font(.headline)
-
-            Picker("", selection: $settings.backgroundType) {
-               Text(L10n.backgroundDefault).tag(BackgroundType.default)
-               Text(L10n.backgroundWallpaper).tag(BackgroundType.wallpaper)
-               Text(L10n.backgroundCustom).tag(BackgroundType.custom)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-
-            Divider()
-               .padding(.vertical, 4)
-
-            Text(L10n.backgroundBlur)
-               .font(.headline)
-
-            HStack {
-               Text("0%")
-                  .font(.caption)
-                  .foregroundColor(.secondary)
-
-               Slider(value: $settings.backgroundBlur, in: 0...30)
-
-               Text("100%")
-                  .font(.caption)
-                  .foregroundColor(.secondary)
-            }
-
-            if settings.backgroundType == .custom {
-               Divider()
-                  .padding(.vertical, 4)
-
-               Text(L10n.customImagePath)
-                  .font(.headline)
-
-               HStack(spacing: 12) {
-                  TextField("", text: $settings.customBackgroundPath)
-                     .textFieldStyle(.roundedBorder)
-                     .disabled(true)
-
-                  Button(L10n.browseImage) {
-                     selectImageFile()
-                  }
-                  .buttonStyle(.bordered)
-               }
-
-               if !settings.customBackgroundPath.isEmpty {
-                  if FileManager.default.fileExists(atPath: settings.customBackgroundPath) {
-                     Text("✓ " + settings.customBackgroundPath)
-                        .font(.caption)
-                        .foregroundColor(.green)
-                  } else {
-                     Text("⚠ " + L10n.imageNotFound)
-                        .font(.caption)
-                        .foregroundColor(.red)
-                  }
-               }
+      SettingsCard(L10n.background) {
+         SettingsPicker(L10n.backgroundType, selection: $settings.backgroundType) {
+            Text(L10n.backgroundDefault).tag(BackgroundType.default)
+            Text(L10n.backgroundWallpaper).tag(BackgroundType.wallpaper)
+            Text(L10n.backgroundCustom).tag(BackgroundType.custom)
+         }
+         if settings.backgroundType == .custom {
+            SettingsRow(L10n.customImage, subtitle: imageStatus, subtitleColor: isImageMissing ? SettingsStyle.redText : SettingsStyle.secondary) {
+               SettingsButton(L10n.chooseButton, action: selectImageFile)
             }
          }
-
-         Spacer()
+         SettingsSlider(L10n.backgroundBlur, value: $settings.backgroundBlur, in: 0...30) { "\(Int(($0 / 30 * 100).rounded()))%" }
       }
-      .padding(.horizontal, 8)
+   }
+
+   private var isImageMissing: Bool {
+      !settings.customBackgroundPath.isEmpty && !FileManager.default.fileExists(atPath: settings.customBackgroundPath)
+   }
+
+   private var imageStatus: String? {
+      if isImageMissing { return L10n.imageNotFound }
+      return settings.customBackgroundPath.isEmpty ? nil : (settings.customBackgroundPath as NSString).abbreviatingWithTildeInPath
    }
 
    private func selectImageFile() {

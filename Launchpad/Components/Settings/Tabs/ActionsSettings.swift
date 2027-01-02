@@ -12,108 +12,23 @@ struct ActionsSettings: View {
    @State private var alertMessage = ""
 
    var body: some View {
-      VStack(alignment: .leading, spacing: 20) {
-         VStack(alignment: .leading, spacing: 12) {
-            Text(L10n.layoutManagement)
-               .font(.headline)
-               .foregroundColor(.primary)
-
-            Button(action: exportLayout) {
-               HStack {
-                  Image(systemName: "square.and.arrow.up")
-                  Text(L10n.exportLayout)
-                  Spacer()
-               }
-               .padding(.horizontal, 16)
-               .padding(.vertical, 10)
-               .background(Color.blue.opacity(0.1))
-               .foregroundColor(.blue)
-               .cornerRadius(8)
+      Group {
+         SettingsCard(L10n.layoutManagement) {
+            SettingsRow(L10n.exportLayout) { SettingsButton(L10n.exportButton, action: exportLayout) }
+            SettingsRow(L10n.importLayout) { SettingsButton(L10n.importButton, action: importLayout) }
+            SettingsRow(L10n.importFromOldLaunchpad) { SettingsButton(L10n.importAction, action: importFromOldLaunchpad) }
+            SettingsRow(L10n.reorganize) {
+               Menu(L10n.chooseButton) { ReorganizeButtons() }
+                  .tint(nil)
+                  .fixedSize()
             }
-            .buttonStyle(.plain)
-
-            Button(action: importLayout) {
-               HStack {
-                  Image(systemName: "square.and.arrow.down")
-                  Text(L10n.importLayout)
-                  Spacer()
-               }
-               .padding(.horizontal, 16)
-               .padding(.vertical, 10)
-               .background(Color.green.opacity(0.1))
-               .foregroundColor(.green)
-               .cornerRadius(8)
+            SettingsRow(L10n.clearAllApps, subtitle: L10n.clearAllAppsHint) {
+               SettingsButton(L10n.clearButton, role: .destructive) { showingClearConfirmation = true }
             }
-            .buttonStyle(.plain)
-
-            Menu {
-               ReorganizeButtons()
-            } label: {
-               Label(L10n.reorganize, systemImage: "wand.and.stars")
-            }
-            .fixedSize()
-
-            Button(action: importFromOldLaunchpad) {
-               HStack {
-                  Image(systemName: "arrow.down.doc")
-                  Text(L10n.importFromOldLaunchpad)
-                  Spacer()
-               }
-               .padding(.horizontal, 16)
-               .padding(.vertical, 10)
-               .background(Color.purple.opacity(0.1))
-               .foregroundColor(.purple)
-               .cornerRadius(8)
-            }
-            .buttonStyle(.plain)
-
-            Button(action: refreshApps) {
-               HStack {
-                  Image(systemName: "arrow.clockwise")
-                  Text(L10n.refreshApps)
-                  Spacer()
-               }
-               .padding(.horizontal, 16)
-               .padding(.vertical, 10)
-               .background(Color.cyan.opacity(0.1))
-               .foregroundColor(.cyan)
-               .cornerRadius(8)
-            }
-            .buttonStyle(.plain)
-
-            Button(action: { showingClearConfirmation = true }) {
-               HStack {
-                  Image(systemName: "trash")
-                  Text(L10n.clearAllApps)
-                  Spacer()
-               }
-               .padding(.horizontal, 16)
-               .padding(.vertical, 10)
-               .background(Color.red.opacity(0.1))
-               .foregroundColor(.red)
-               .cornerRadius(8)
-            }
-            .buttonStyle(.plain)
          }
-
-         VStack(alignment: .leading, spacing: 12) {
-            Text(L10n.applicationControl)
-               .font(.headline)
-               .foregroundColor(.primary)
-
-            Button(action: forceQuitApp) {
-               HStack {
-                  Image(systemName: "power")
-                  Text(L10n.forceQuit)
-                  Spacer()
-               }
-               .padding(.horizontal, 16)
-               .padding(.vertical, 10)
-               .background(Color.orange.opacity(0.1))
-               .foregroundColor(.orange)
-               .cornerRadius(8)
-            }
-            .buttonStyle(.plain)
+         SettingsCard(L10n.applicationControl) {
+            SettingsRow(L10n.refreshApps) { SettingsButton(L10n.refreshButton, action: refreshApps) }
+            SettingsRow(L10n.forceQuit) { SettingsButton(L10n.quit, action: forceQuitApp) }
          }
       }
       .alert(L10n.clearAllAppsTitle, isPresented: $showingClearConfirmation) {
@@ -134,7 +49,6 @@ struct ActionsSettings: View {
       } message: {
          Text(alertMessage)
       }
-      .padding(.horizontal, 8)
    }
 
    private func exportLayout() {

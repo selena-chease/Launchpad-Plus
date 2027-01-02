@@ -2,67 +2,29 @@ import SwiftUI
 
 struct FeaturesSettings: View {
    @Binding var settings: LaunchpadSettings
-   
+
    var body: some View {
-      VStack(alignment: .leading, spacing: 20) {
-         VStack(alignment: .leading, spacing: 12) {
-            
-            SettingsToggle(
-               title: L10n.showDock,
-               isOn: $settings.showDock
-            )
-
-            SettingsToggle(
-               title: L10n.startAtLogin,
-               isOn: $settings.startAtLogin
-            )
-
-            SettingsToggle(
-               title: L10n.resetOnRelaunch,
-               isOn: $settings.resetOnRelaunch
-            )
-            
-            SettingsToggle(
-               title: L10n.showIconsInSearch,
-               isOn: $settings.showIconsInSearch
-            )
-            
-            SettingsToggle(
-               title: L10n.enableIconAnimation,
-               isOn: $settings.enableIconAnimation
-            )
-            
-            SettingsToggle(title: L10n.closeOnEmptyClick, isOn: $settings.closeOnEmptyClick)
-            SettingsToggle(title: L10n.showHiddenInSearch, isOn: $settings.showHiddenInSearch)
-
-            SettingsSlider(
-               title: L10n.dropAnimationDelay,
-               value: $settings.dropDelay,
-               range: 0.0...3.0,
-               step: 0.1,
-               minLabel: L10n.time00s,
-               maxLabel: L10n.time30s
-            )
-            
-            SettingsSlider(
-               title: L10n.pageScrollDebounce,
-               value: $settings.scrollDebounceInterval,
-               range: 0.0...3.0,
-               step: 0.1,
-               minLabel: L10n.time00s,
-               maxLabel: L10n.time30s
-            )
-            
-            SettingsSlider(
-               title: L10n.pageScrollThreshold,
-               value: $settings.scrollActivationThreshold,
-               range: 10...200,
-               step: 10,
-               minLabel: L10n.number10,
-               maxLabel: L10n.number200
-            )
-         }
+      SettingsCard(L10n.general) {
+         SettingsToggle(L10n.startAtLogin, isOn: $settings.startAtLogin)
+         SettingsToggle(L10n.showDock, isOn: $settings.showDock)
+         SettingsToggle(L10n.closeOnEmptyClick, isOn: $settings.closeOnEmptyClick)
       }
-      .padding(.horizontal, 8)
+
+      SettingsCard(L10n.searchPlaceholder) {
+         SettingsToggle(L10n.resetOnRelaunch, isOn: $settings.resetOnRelaunch)
+         SettingsToggle(L10n.showIconsInSearch, isOn: $settings.showIconsInSearch)
+         SettingsToggle(L10n.showHiddenInSearch, isOn: $settings.showHiddenInSearch)
+      }
+
+      SettingsCard(L10n.animationAndScrolling) {
+         SettingsToggle(L10n.enableIconAnimation, isOn: $settings.enableIconAnimation)
+         SettingsSlider(L10n.dropAnimationDelay, value: $settings.dropDelay, in: 0...3, step: 0.1, label: seconds)
+         SettingsSlider(L10n.pageScrollDebounce, value: $settings.scrollDebounceInterval, in: 0...3, step: 0.1, label: seconds)
+         SettingsSlider(L10n.pageScrollThreshold, value: $settings.scrollActivationThreshold, in: 10...200, step: 10) { "\(Int($0.rounded()))" }
+      }
+   }
+
+   private func seconds(_ value: Double) -> String {
+      value.formatted(.number.precision(.fractionLength(1))) + " s"
    }
 }

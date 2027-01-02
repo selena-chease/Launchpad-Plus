@@ -9,7 +9,31 @@
 "ok" = "Ok";
 
 // MARK: - Settings View
-"launchpad_settings" = "Launchpad Settings";
+"settings_title" = "Settings";
+"support" = "Support";
+"support_github" = "Source code, new versions and issue reports";
+"support_coffee" = "Support the development of Launchpad Plus";
+"grid" = "Grid";
+"grid_size" = "Grid Size";
+"folders" = "Folders";
+"columns_by_rows" = "Columns × Rows";
+"icons_and_names" = "Icons & Names";
+"window_and_margin" = "Window & Margin";
+"general" = "General";
+"animation_and_scrolling" = "Animation & Scrolling";
+"keys_and_gestures" = "Keys & Gestures";
+"display_and_icons" = "Display & Icons";
+"permission_needed" = "Permission Needed";
+"custom_image" = "Custom Image";
+"choose_button" = "Choose…";
+"add_button" = "Add";
+"export_button" = "Export…";
+"import_button" = "Import…";
+"import_action" = "Import";
+"clear_button" = "Clear…";
+"clear_all_apps_hint" = "Returns to the default alphabetical order";
+"refresh_button" = "Refresh";
+"remove_location" = "Remove Location";
 "reset_to_defaults" = "Reset to Defaults";
 "reset_message" = "This resets all settings right away. Your layout, categories, custom locations and product key are kept.";
 "automatic" = "Automatic";
@@ -21,10 +45,6 @@
 "layout" = "Layout";
 "columns" = "Columns";
 "rows" = "Rows";
-"folder_columns" = "Folder Columns";
-"folder_rows" = "Folder Rows";
-"category_columns" = "Category Columns";
-"category_rows" = "Category Rows";
 "icon_size" = "Icon Size";
 "margin" = "Margin";
 "drop_animation_delay" = "Reordering Delay";
@@ -102,17 +122,11 @@
 "category_name" = "Category Name";
 "all_apps" = "All Apps";
 
-// MARK: - Numbers
-"number_10" = "10";
-"number_200" = "200";
-"time_0_0s" = "0.0s";
-"time_3_0s" = "3.0s";
-
 // MARK: - Activation Settings
 "activation" = "Activation";
 "product_key" = "Product Key";
 "enter_product_key" = "Enter Product Key";
-"activate" = "Click here to activate";
+"activate" = "Activate";
 "activated" = "Activated";
 "not_activated" = "Not Activated";
 "activation_status" = "Activation Status";
@@ -121,11 +135,9 @@
 "locations" = "Locations";
 "locations_description" = "Add custom folder locations where Launchpad will search for applications. By default, Launchpad searches in /Applications and /System/Applications.";
 "custom_locations" = "Custom Locations";
-"custom_app_locations" = "Custom App Locations";
 "no_custom_locations" = "No custom locations added yet";
 "add_location" = "Add Location";
 "location_placeholder" = "/path/to/folder";
-"browse_folder" = "Browse for folder";
 "add_location_help" = "Add this location";
 "invalid_location" = "Invalid Location";
 // MARK: - Background Settings
@@ -135,8 +147,6 @@
 "background_wallpaper" = "macOS Wallpaper";
 "background_custom" = "Custom Image";
 "background_blur" = "Background Blur";
-"custom_image_path" = "Custom Image Path";
-"browse_image" = "Browse for image";
 "select_image_message" = "Select a background image";
 "image_not_found" = "Image file not found at the specified path.";
 

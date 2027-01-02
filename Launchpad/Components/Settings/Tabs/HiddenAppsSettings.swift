@@ -8,67 +8,33 @@ struct HiddenAppsSettings: View {
    @State private var showingUnhideAllConfirmation = false
 
    var body: some View {
-      VStack(alignment: .leading, spacing: 20) {
-         VStack(alignment: .leading, spacing: 12) {
-            Text(L10n.hiddenApps)
-               .font(.headline)
-               .foregroundColor(.primary)
-
-            Text(L10n.hiddenAppsDescription)
-               .font(.subheadline)
-               .foregroundColor(.secondary)
-
+      Group {
+         SettingsCard(L10n.hiddenApps) {
             if hiddenApps.isEmpty {
-               VStack(spacing: 12) {
-                  Image(systemName: "eye.slash")
-                     .font(.system(size: 48))
-                     .foregroundColor(.secondary.opacity(0.5))
-                  Text(L10n.noHiddenApps)
-                     .font(.headline)
-                     .foregroundColor(.secondary)
+               Text(L10n.noHiddenApps)
+                  .font(.system(size: 13))
+                  .foregroundStyle(SettingsStyle.secondary)
+            }
+            ForEach(hiddenApps) { app in
+               HiddenAppRow(app: app) { unhideApp(app) }
+            }
+            if !hiddenApps.isEmpty {
+               HStack {
+                  Spacer()
+                  SettingsButton(L10n.unhideAllApps) { showingUnhideAllConfirmation = true }
                }
-               .frame(maxWidth: .infinity)
-               .padding(.vertical, 40)
-            } else {
-               ScrollView {
-                  VStack(spacing: 8) {
-                     ForEach(hiddenApps) { app in
-                        HiddenAppRow(app: app, onUnhide: {
-                           unhideApp(app)
-                        })
-                     }
-                  }
-               }
-               .frame(maxHeight: 300)
-
-               Button(action: { showingUnhideAllConfirmation = true }) {
-                  HStack {
-                     Image(systemName: "eye")
-                     Text(L10n.unhideAllApps)
-                     Spacer()
-                  }
-                  .padding(.horizontal, 16)
-                  .padding(.vertical, 10)
-                  .background(Color.green.opacity(0.1))
-                  .foregroundColor(.green)
-                  .cornerRadius(8)
-               }
-               .buttonStyle(.plain)
-
             }
          }
-         .onAppear {
-            refreshHiddenApps()
+         SettingsFootnote(L10n.hiddenAppsDescription)
+      }
+      .onAppear(perform: refreshHiddenApps)
+      .alert(L10n.unhideAllApps, isPresented: $showingUnhideAllConfirmation) {
+         Button(L10n.cancel, role: .cancel) { }
+         Button(L10n.unhideAllApps, role: .destructive) {
+            unhideAllApps()
          }
-         .alert(L10n.unhideAllApps, isPresented: $showingUnhideAllConfirmation) {
-            Button(L10n.cancel, role: .cancel) { }
-            Button(L10n.unhideAllApps, role: .destructive) {
-               unhideAllApps()
-            }
-         } message: {
-            Text(L10n.unhideAllMessage)
-         }
-         .padding(.horizontal, 8)
+      } message: {
+         Text(L10n.unhideAllMessage)
       }
    }
 
@@ -92,28 +58,15 @@ struct HiddenAppRow: View {
    let onUnhide: () -> Void
 
    var body: some View {
-      HStack(spacing: 12) {
+      HStack(spacing: 9) {
          Image(nsImage: app.icon)
             .resizable()
-            .frame(width: 32, height: 32)
-            .cornerRadius(6)
-
+            .frame(width: 24, height: 24)
          Text(app.name)
-            .font(.body)
-            .foregroundColor(.primary)
-
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(SettingsStyle.text)
          Spacer()
-
-         Button(action: onUnhide) {
-            Image(systemName: "eye")
-               .foregroundColor(.blue)
-         }
-         .buttonStyle(.plain)
-         .help(L10n.unhideApp)
+         SettingsIconButton(L10n.unhideApp, symbol: "eye", action: onUnhide)
       }
-      .padding(.horizontal, 12)
-      .padding(.vertical, 8)
-      .background(Color.secondary.opacity(0.1))
-      .cornerRadius(8)
    }
 }

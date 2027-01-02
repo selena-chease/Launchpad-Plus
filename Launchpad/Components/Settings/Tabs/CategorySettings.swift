@@ -10,113 +10,32 @@ struct CategorySettings: View {
    @State private var editedName: String = ""
    
    var body: some View {
-      VStack(alignment: .leading, spacing: 20) {
-         VStack(alignment: .leading, spacing: 12) {
-            Text(L10n.categories)
-               .font(.headline)
-               .foregroundColor(.primary)
-            
-            Text(L10n.categoriesDescription)
-               .font(.subheadline)
-               .foregroundColor(.secondary)
-            
-            Text(L10n.createCategory)
-               .font(.headline)
-               .foregroundColor(.primary)
-            
+      Group {
+         SettingsCard(L10n.createCategory) {
             HStack(spacing: 8) {
                TextField(L10n.categoryName, text: $newCategoryName)
                   .textFieldStyle(.roundedBorder)
                   .onSubmit(addCategory)
-               
-               Button(action: addCategory) {
-                  Image(systemName: "plus.circle.fill")
-               }
-               .buttonStyle(.borderedProminent)
-               .disabled(trimmed(newCategoryName).isEmpty)
+               SettingsButton(L10n.addButton, action: addCategory)
+                  .disabled(trimmed(newCategoryName).isEmpty)
             }
          }
-         
-         VStack(alignment: .leading, spacing: 12) {
-            Text(L10n.manageCategories)
-               .font(.headline)
-               .foregroundColor(.primary)
-            
+         SettingsCard(L10n.manageCategories) {
             if categoryManager.categories.isEmpty {
                Text(L10n.noCategories)
-                  .font(.subheadline)
-                  .foregroundColor(.secondary)
-                  .italic()
-                  .padding(.vertical, 8)
-            } else {
-               ScrollView {
-                  VStack(spacing: 8) {
-                     ForEach(Array(categoryManager.categories.enumerated()), id: \.element.id) { index, category in
-                        HStack {
-                           if let selected = selectedCategory, selected.id == category.id {
-                              TextField(L10n.categoryName, text: $editedName)
-                                 .textFieldStyle(RoundedBorderTextFieldStyle())
-                                 .onSubmit {
-                                    saveEdit()
-                                 }
-                              
-                              Button(L10n.apply) {
-                                 saveEdit()
-                              }
-                              .buttonStyle(.bordered)
-                              
-                              Button(L10n.cancel) {
-                                 editedName = category.name
-                                 selectedCategory = nil
-                              }
-                              .buttonStyle(.bordered)
-                           } else {
-                              Image(systemName: "tag.fill")
-                                 .foregroundColor(.blue)
-                              Text(category.name.isEmpty ? L10n.untitledCategory : category.name)
-                                 .font(.body)
-                              Text("(\(category.appPaths.count))")
-                                 .font(.caption)
-                                 .foregroundColor(.secondary)
-                              Spacer()
-                              Button { move(index, by: -1) } label: { Image(systemName: "chevron.up").frame(width: 20, height: 20).contentShape(Rectangle()) }
-                                 .buttonStyle(.plain)
-                                 .disabled(index == 0)
-                                 .help(L10n.moveUp)
-                                 .accessibilityLabel(L10n.moveUp)
-                              Button { move(index, by: 1) } label: { Image(systemName: "chevron.down").frame(width: 20, height: 20).contentShape(Rectangle()) }
-                                 .buttonStyle(.plain)
-                                 .disabled(index == categoryManager.categories.count - 1)
-                                 .help(L10n.moveDown)
-                                 .accessibilityLabel(L10n.moveDown)
-                              Button(action: {
-                                 selectedCategory = category
-                                 editedName = category.name
-                              }) {
-                                 Image(systemName: "pencil")
-                              }
-                              .buttonStyle(.plain)
-                              
-                              Button(action: { deletedCategory = category }) {
-                                 Image(systemName: "trash")
-                                    .foregroundColor(.red)
-                              }
-                              .buttonStyle(.plain)
-                           }
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(
-                           RoundedRectangle(cornerRadius: 6)
-                              .fill(Color.primary.opacity(0.05))
-                        )
-                     }
-                  }
+                  .font(.system(size: 13))
+                  .foregroundStyle(SettingsStyle.secondary)
+            }
+            ForEach(Array(categoryManager.categories.enumerated()), id: \.element.id) { index, category in
+               if selectedCategory?.id == category.id {
+                  editRow
+               } else {
+                  row(category, at: index)
                }
             }
          }
+         SettingsFootnote(L10n.categoriesDescription)
       }
-      .padding(.horizontal, 8)
       .alert(L10n.deleteCategoryTitle, isPresented: Binding(get: { deletedCategory != nil }, set: { if !$0 { deletedCategory = nil } }), presenting: deletedCategory) { category in
          Button(L10n.cancel, role: .cancel) {}
          Button(L10n.deleteCategory, role: .destructive) { categoryManager.deleteCategory(category: category) }
@@ -125,6 +44,37 @@ struct CategorySettings: View {
       }
    }
    
+   private var editRow: some View {
+      HStack(spacing: 8) {
+         TextField(L10n.categoryName, text: $editedName)
+            .textFieldStyle(.roundedBorder)
+            .onSubmit(saveEdit)
+         SettingsButton(L10n.ok, action: saveEdit)
+         SettingsButton(L10n.cancel) { selectedCategory = nil }
+      }
+   }
+
+   private func row(_ category: Category, at index: Int) -> some View {
+      HStack(spacing: 6) {
+         Text(category.name.isEmpty ? L10n.untitledCategory : category.name)
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(SettingsStyle.text)
+         Text(verbatim: "\(category.appPaths.count)")
+            .font(.system(size: 11).monospacedDigit())
+            .foregroundStyle(SettingsStyle.secondary)
+         Spacer()
+         SettingsIconButton(L10n.moveUp, symbol: "chevron.up") { move(index, by: -1) }
+            .disabled(index == 0)
+         SettingsIconButton(L10n.moveDown, symbol: "chevron.down") { move(index, by: 1) }
+            .disabled(index == categoryManager.categories.count - 1)
+         SettingsIconButton(L10n.rename, symbol: "pencil") {
+            selectedCategory = category
+            editedName = category.name
+         }
+         SettingsIconButton(L10n.deleteCategory, symbol: "trash", color: SettingsStyle.redText) { deletedCategory = category }
+      }
+   }
+
    private func addCategory() {
       let name = trimmed(newCategoryName)
       guard !name.isEmpty else { return }

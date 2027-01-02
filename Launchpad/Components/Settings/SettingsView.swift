@@ -1,19 +1,32 @@
 import SwiftUI
 
-enum SettingsTab: CaseIterable {
-   case layout, features, launching, background, actions, hiddenApps, categories, locations, activation
+enum SettingsTab: SettingsPage {
+   case layout, features, launching, background, actions, hiddenApps, categories, locations, activation, support
 
-   var icon: String {
+   var symbol: String {
       switch self {
-      case .layout: return "square.grid.3x3"
+      case .layout: return "square.grid.3x3.fill"
       case .features: return "sparkles"
       case .launching: return "cursorarrow.motionlines"
-      case .background: return "photo"
-      case .actions: return "bolt"
-      case .hiddenApps: return "eye.slash"
+      case .background: return "photo.fill"
+      case .actions: return "bolt.fill"
+      case .hiddenApps: return "eye.slash.fill"
       case .categories: return "tag.fill"
-      case .locations: return "folder"
+      case .locations: return "folder.fill"
       case .activation: return "key.fill"
+      case .support: return "heart.fill"
+      }
+   }
+
+   var tint: Color {
+      switch self {
+      case .layout, .activation: return SettingsStyle.accent
+      case .features, .categories: return SettingsStyle.teal
+      case .launching, .locations: return SettingsStyle.blue
+      case .background: return SettingsStyle.pink
+      case .actions: return SettingsStyle.orange
+      case .hiddenApps: return SettingsStyle.green
+      case .support: return SettingsStyle.red
       }
    }
 
@@ -28,6 +41,7 @@ enum SettingsTab: CaseIterable {
       case .categories: return L10n.categories
       case .locations: return L10n.locations
       case .activation: return L10n.activation
+      case .support: return L10n.support
       }
    }
 }
@@ -51,79 +65,35 @@ struct SettingsView: View {
             .ignoresSafeArea()
             .onTapGesture(perform: onDismiss)
 
-         VStack(spacing: 0) {
-            HStack {
-               Text(L10n.launchpadSettings)
-                  .font(.title2)
-                  .fontWeight(.semibold)
-               Spacer()
-               Button("✕", action: onDismiss)
-                  .buttonStyle(.plain)
-                  .foregroundColor(.secondary)
-                  .font(.title3)
-            }
-            .padding(.bottom, 16)
-
-            HStack(spacing: 0) {
-               // Sidebar with vertical tabs
-               VStack(alignment: .leading, spacing: 4) {
-                  ForEach(SettingsTab.allCases, id: \.self) { tab in
-                     SidebarTabButton(
-                        icon: tab.icon,
-                        label: tab.title,
-                        isSelected: selectedTab == tab,
-                        action: { selectedTab = tab },
-                        isDisabled: tab != .activation && !settings.isActivated
-                     )
-                  }
-                  Spacer()
-               }
-               .frame(width: 200)
-               .padding(.trailing, 16)
-
-               Divider()
-                  .padding(.trailing, 16)
-
-               // Content area
-               VStack {
-                  ScrollView(.vertical) {
-                     Group {
-                        switch selectedTab {
-                        case .layout: LayoutSettings(settings: $settings)
-                        case .features: FeaturesSettings(settings: $settings)
-                        case .launching: LaunchSettings(settings: $settings)
-                        case .background: BackgroundSettings(settings: $settings)
-                        case .actions: ActionsSettings()
-                        case .hiddenApps: HiddenAppsSettings()
-                        case .categories: CategorySettings()
-                        case .locations: LocationsSettings(settings: $settings)
-                        case .activation: ActivationSettings(settings: $settings)
-                        }
-                     }
-                     .frame(maxWidth: .infinity, alignment: .topLeading)
-                     .padding(.trailing, 12)
-                     .padding(.bottom, 12)
-                  }
-                  .scrollBounceBehavior(.basedOnSize)
-
-                  HStack(spacing: 16) {
-                     Button(L10n.resetToDefaults) { showResetConfirmation = true }.buttonStyle(.bordered)
-                     Spacer()
-                     Button(L10n.cancel, action: onDismiss).buttonStyle(.bordered)
-                     Button(L10n.apply, action: apply).buttonStyle(.borderedProminent)
-                  }
-               }
+         SettingsShell(
+            appName: "Launchpad Plus",
+            subtitle: L10n.settingsTitle,
+            icon: NSApp.applicationIconImage,
+            selection: $selectedTab,
+            isEnabled: { $0 == .activation || $0 == .support || settings.isActivated },
+            close: (L10n.cancel, onDismiss),
+            footer: AnyView(footer)
+         ) { tab in
+            switch tab {
+            case .layout: LayoutSettings(settings: $settings)
+            case .features: FeaturesSettings(settings: $settings)
+            case .launching: LaunchSettings(settings: $settings)
+            case .background: BackgroundSettings(settings: $settings)
+            case .actions: ActionsSettings()
+            case .hiddenApps: HiddenAppsSettings()
+            case .categories: CategorySettings()
+            case .locations: LocationsSettings(settings: $settings)
+            case .activation: ActivationSettings(settings: $settings)
+            case .support: SupportSettings()
             }
          }
-         .padding(24)
-         .frame(maxWidth: 780, maxHeight: 560)
+         .frame(maxWidth: 800, maxHeight: 560)
+         .clipShape(RoundedRectangle(cornerRadius: 16))
+         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(SettingsStyle.stroke))
          .background(
             RoundedRectangle(cornerRadius: 16)
-               .fill(.regularMaterial)
+               .fill(SettingsStyle.window)
                .shadow(color: .black.opacity(0.3), radius: 20, x: 0, y: 10)
-         )
-         .overlay(
-            RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.2), lineWidth: 1)
          )
       }
       .alert(L10n.resetToDefaults, isPresented: $showResetConfirmation) {
@@ -131,6 +101,16 @@ struct SettingsView: View {
          Button(L10n.resetToDefaults, role: .destructive, action: reset)
       } message: {
          Text(L10n.resetMessage)
+      }
+   }
+
+   /// The launcher is behind the settings, so they only change when they are applied.
+   private var footer: some View {
+      HStack(spacing: 10) {
+         SettingsButton(L10n.resetToDefaults) { showResetConfirmation = true }
+         Spacer()
+         SettingsButton(L10n.cancel, action: onDismiss)
+         Button(L10n.apply, action: apply).buttonStyle(.borderedProminent)
       }
    }
 

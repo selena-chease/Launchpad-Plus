@@ -11,33 +11,14 @@ struct SettingsColorPicker: View {
          set: { if let hex = $0.toHex() { hexColor = hex } }
       )
    }
-   
+
    var body: some View {
-      HStack(spacing: 12) {
-         Text(title)
-            .font(.system(size: 13))
-            .foregroundColor(.secondary)
-            .frame(width: 140, alignment: .leading)
-         
-         ColorPicker("", selection: selectedColor, supportsOpacity: false)
-            .labelsHidden()
-         
-         Text(hexColor.map { "#\($0)" } ?? L10n.automatic)
-            .font(.system(size: 12, design: .monospaced))
-            .foregroundColor(.secondary)
-            .frame(width: 90, alignment: .leading)
-         
-         Button(action: {
-            hexColor = nil
-         }) {
-            Image(systemName: "xmark.circle.fill")
-               .foregroundColor(.secondary)
-               .opacity(hexColor == nil ? 0.3 : 1.0)
+      SettingsRow(title, subtitle: hexColor.map { "#\($0)" } ?? L10n.automatic) {
+         if hexColor != nil {
+            SettingsIconButton(L10n.resetToDefaults, symbol: "xmark.circle.fill") { hexColor = nil }
          }
-         .buttonStyle(.plain)
-         .disabled(hexColor == nil)
-         .help(L10n.resetToDefaults)
+         ColorPicker(title, selection: selectedColor, supportsOpacity: false)
+            .labelsHidden()
       }
-      .padding(.vertical, 4)
    }
 }

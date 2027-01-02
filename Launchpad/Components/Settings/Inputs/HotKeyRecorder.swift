@@ -5,17 +5,12 @@ struct HotKeyRecorder: View {
    @State private var monitor: Any?
 
    var body: some View {
-      HStack {
-         Text(L10n.hotKey)
-            .font(.headline)
-         Spacer()
-         Button(monitor != nil ? L10n.pressHotKey : hotKey?.displayName ?? L10n.recordHotKey) {
-            monitor == nil ? start() : stop()
-         }
+      SettingsRow(L10n.hotKey) {
          if hotKey != nil && monitor == nil {
-            Button { hotKey = nil } label: { Image(systemName: "xmark.circle.fill") }
-               .buttonStyle(.plain)
-               .foregroundColor(.secondary)
+            SettingsIconButton(L10n.clear, symbol: "xmark.circle.fill") { hotKey = nil }
+         }
+         SettingsButton(monitor != nil ? L10n.pressHotKey : hotKey?.displayName ?? L10n.recordHotKey) {
+            monitor == nil ? start() : stop()
          }
       }
       .onDisappear(perform: stop)

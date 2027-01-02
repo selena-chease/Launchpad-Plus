@@ -9,7 +9,31 @@
 "ok" = "Ok";
 
 // MARK: - Settings View
-"launchpad_settings" = "Beállítások";
+"settings_title" = "Beállítások";
+"support" = "Támogatás";
+"support_github" = "Forráskód, új verziók és hibajelentés";
+"support_coffee" = "Támogasd a Launchpad Plus fejlesztését";
+"grid" = "Rács";
+"grid_size" = "Rács mérete";
+"folders" = "Mappák";
+"columns_by_rows" = "Oszlopok × Sorok";
+"icons_and_names" = "Ikonok és nevek";
+"window_and_margin" = "Ablak és margó";
+"general" = "Általános";
+"animation_and_scrolling" = "Animáció és görgetés";
+"keys_and_gestures" = "Billentyűk és gesztusok";
+"display_and_icons" = "Kijelző és ikonok";
+"permission_needed" = "Engedély szükséges";
+"custom_image" = "Egyéni kép";
+"choose_button" = "Kiválasztás…";
+"add_button" = "Hozzáadás";
+"export_button" = "Exportálás…";
+"import_button" = "Importálás…";
+"import_action" = "Importálás";
+"clear_button" = "Törlés…";
+"clear_all_apps_hint" = "Visszaállítja az alapértelmezett ábécésorrendet";
+"refresh_button" = "Frissítés";
+"remove_location" = "Hely eltávolítása";
 "reset_to_defaults" = "Alapértelmezett";
 "reset_message" = "Ez azonnal visszaállítja az összes beállítást. Az elrendezés, a kategóriák, az egyéni helyek és a termékkulcs megmarad.";
 "automatic" = "Automatikus";
@@ -21,10 +45,6 @@
 "layout" = "Megjelenés";
 "columns" = "Oszlopok";
 "rows" = "Sorok";
-"folder_columns" = "Mappa oszlopok";
-"folder_rows" = "Mappa sorok";
-"category_columns" = "Kategória oszlopok";
-"category_rows" = "Kategória sorok";
 "icon_size" = "Ikon méret";
 "margin" = "Margó";
 "drop_animation_delay" = "Átrendezés késleltetés";
@@ -41,8 +61,8 @@
 // MARK: - Actions Settings
 "actions" = "Műveletek";
 "layout_management" = "Elrendezés";
-"export_layout" = "Exportálás";
-"import_layout" = "Importálás";
+"export_layout" = "Elrendezés exportálása";
+"import_layout" = "Elrendezés importálása";
 "import_from_old_launchpad" = "Importálás régi Launchpad-ből";
 "clear_all_apps" = "Elrendezés törlése";
 "refresh_apps" = "Alkalmazások frissítése";
@@ -102,12 +122,6 @@
 "category_name" = "Kategória neve";
 "all_apps" = "Összes alkalmazás";
 
-// MARK: - Numbers
-"number_10" = "10";
-"number_200" = "200";
-"time_0_0s" = "0,0mp";
-"time_3_0s" = "3,0mp";
-
 // MARK: - Activation Settings
 "activation" = "Aktiválás";
 "product_key" = "Termékkulcs";
@@ -121,11 +135,9 @@
 "locations" = "Helyek";
 "locations_description" = "Adj hozzá egyéni mappákat, ahol a Launchpad alkalmazásokat keres.";
 "custom_locations" = "Egyéni helyek";
-"custom_app_locations" = "Egyéni alkalmazás helyek";
 "no_custom_locations" = "Még nincsenek hozzáadott helyek";
 "add_location" = "Hely hozzáadása";
 "location_placeholder" = "/útvonal/a/mappához";
-"browse_folder" = "Mappa böngészése";
 "add_location_help" = "Hely hozzáadása";
 "invalid_location" = "Érvénytelen hely";
 // MARK: - Background Settings
@@ -135,8 +147,6 @@
 "background_wallpaper" = "Háttérkép";
 "background_custom" = "Egyéni kép";
 "background_blur" = "Háttér elmosódás";
-"custom_image_path" = "Egyéni kép útvonala";
-"browse_image" = "Kép böngészése";
 "select_image_message" = "Válassz egy háttérképet";
 "image_not_found" = "A kép nem található a megadott útvonalon.";
 
