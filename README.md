@@ -140,7 +140,7 @@ The interface is available in English and Hungarian.
 
 ## Pricing and support
 
-Launchpad Plus costs **$5**, one time. The **Plus bundle** has all four apps for **$10**.
+Launchpad Plus costs **$5**, one time. The **Plus bundle** has all five apps for **$15**.
 
 **[Buy or support on Buy Me a Coffee](https://buymeacoffee.com/waikiki.com)**
 
@@ -153,6 +153,7 @@ Found a problem or have an idea? [Open an issue](https://github.com/selena-cheas
 | [Finder Plus](https://selena-chease.github.io/Finder-Plus/) | A file manager with tabs, panes and disk cleanup |
 | [AirPlay Plus](https://selena-chease.github.io/AirPlay-Plus/) | Streams almost any video to your Apple TV |
 | [Clipboard Plus](https://selena-chease.github.io/Clipboard-Plus/) | A clipboard history with search, boards and sync |
+| [Finance Plus](https://selena-chease.github.io/Finance-Plus/) | Investments, savings and spending in one place |
 
 ## License
 
